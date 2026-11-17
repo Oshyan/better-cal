@@ -204,8 +204,8 @@ function ReviewCard({ item, onChanged }) {
     <div class="bc-review-head">
       <span class="bc-review-kind" title=${kindLabel}><${Icon} name=${KIND_ICON[item.kind] || 'proposals'} size=${13} /></span>
       ${open
-        ? html`<button type="button" class="bc-link-btn bc-review-title" title=${openOptions ? 'Open calendar options' : 'Open this event'} data-opens-event=${item.link ? '' : undefined} onClick=${open}>${item.title}</button>`
-        : html`<span class="bc-review-title">${item.title}</span>`}
+        ? html`<button type="button" class="bc-link-btn bc-review-title" title=${item.title} data-opens-event=${item.link ? '' : undefined} onClick=${open}>${item.title}</button>`
+        : html`<span class="bc-review-title" title=${item.title}>${item.title}</span>`}
       <span class="bc-review-age" title=${item.createdAt ? new Date(item.createdAt).toLocaleString() : ''}>${item.createdAt ? fmtSince(item.createdAt) : ''}</span>
       ${item.status !== 'open' && html`<span class="bc-badge">${item.status}</span>`}
     </div>

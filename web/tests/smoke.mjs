@@ -547,18 +547,34 @@ const FLAGS = { 1: true, 2: true, 3: false };
 
 // The persisted duplicate graph is sparse. Two visible spokes still share
 // the server-provided group id when their hub is hidden/outside the window.
+// Which copy draws is the server's order (dupOrder, Duplicates::order); the
+// app only puts a copy on a shown calendar before one on a hidden calendar.
 const spokeA = mkOcc(1, 'Sample gathering', '2026-06-18', { extra: {
-  eventId: 101, dupes: [{ pairId: 1, eventId: 100, calendarId: 3, groupId: 100 }],
+  eventId: 101, dupOrder: 30, dupes: [{ pairId: 1, eventId: 100, calendarId: 3, groupId: 100 }],
 } });
 const spokeB = mkOcc(2, 'Sample gathering', '2026-06-18', { extra: {
-  eventId: 102, dupes: [{ pairId: 2, eventId: 100, calendarId: 3, groupId: 100 }],
+  eventId: 102, dupOrder: 40, dupes: [{ pairId: 2, eventId: 100, calendarId: 3, groupId: 100 }],
 } });
-const collapsedSpokes = collapseDuplicates([spokeA, spokeB], new Map([
-  [1, { kind: 'local', provider: 'ics' }],
-  [2, { kind: 'subscribed', provider: 'google' }],
-]));
+const shownBoth = new Map([[1, { visible: true }], [2, { visible: true }]]);
+const collapsedSpokes = collapseDuplicates([spokeA, spokeB], shownBoth);
 assert('duplicates: visible spokes collapse without their sparse hub',
   collapsedSpokes.length === 1 && collapsedSpokes[0].eventId === 102);
+eq('duplicates: the server\'s order decides, whatever the calendar kinds',
+  collapseDuplicates([spokeA, { ...spokeB, dupOrder: 20 }], shownBoth).map((o) => o.eventId), [101]);
+eq('duplicates: equal order, the lower event id',
+  collapseDuplicates([spokeA, { ...spokeB, dupOrder: 30 }], shownBoth).map((o) => o.eventId), [101]);
+// Search finds hidden calendars too: their copy never stands for a shown one.
+const searchCals = new Map([[1, { visible: true }], [2, { visible: false }]]);
+const searched = collapseDuplicates([spokeB, spokeA], searchCals);
+assert('duplicates: a copy on a hidden calendar is never shown over one on a shown calendar',
+  searched.length === 1 && searched[0].eventId === 101 && searched[0].alsoOn.length === 1 && searched[0].alsoOn[0].calendarId === 2);
+// A repeating event's copies meet instant by instant: a day moved off one is drawn on its own.
+const weekly = (cal, eventId, day, dupOrder) => mkOcc(cal, 'Sample class', day, { extra: {
+  eventId, dupOrder, recurring: true, dupes: [{ pairId: 7, eventId: eventId === 201 ? 202 : 201, calendarId: cal === 1 ? 2 : 1, groupId: 201 }],
+} });
+eq('duplicates: repeating copies collapse at each shared instant, not across days',
+  collapseDuplicates([weekly(1, 201, '2026-06-18', 40), weekly(2, 202, '2026-06-18', 30), weekly(2, 202, '2026-06-19', 30)], shownBoth).map((o) => o.eventId + '@' + o.start.slice(0, 10)),
+  ['201@2026-06-18', '202@2026-06-19']);
 
 // The day's step list (#27) matches what the views draw.
 {
@@ -575,8 +591,8 @@ assert('duplicates: visible spokes collapse without their sparse hub',
   });
   const a = timed('s1', 1, '09');
   const hidden = timed('s2', 3, '10');
-  const twinLocal = timed('s3', 1, '12', { eventId: 3, dupes: [{ pairId: 9, eventId: 4, calendarId: 2, groupId: 3 }] });
-  const twinGoogle = timed('s4', 2, '12', { eventId: 4, dupes: [{ pairId: 9, eventId: 3, calendarId: 1, groupId: 3 }] });
+  const twinLocal = timed('s3', 1, '12', { eventId: 3, dupOrder: 30, dupes: [{ pairId: 9, eventId: 4, calendarId: 2, groupId: 3 }] });
+  const twinGoogle = timed('s4', 2, '12', { eventId: 4, dupOrder: 40, dupes: [{ pairId: 9, eventId: 3, calendarId: 1, groupId: 3 }] });
   const weather = timed('s5', 1, '13', { relationship: 'context' });
   const maybe = timed('s6', 1, '14', { relationship: 'maybe' });
   const span = { ...mkOcc(1, 'Trip', '2026-06-17', { days: 3 }), instanceId: 's7' };

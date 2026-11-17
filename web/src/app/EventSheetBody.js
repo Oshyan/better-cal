@@ -7,7 +7,7 @@
 
 import { html, useState, useEffect, useRef } from '../../vendor/index.js';
 import { set, state, toast, invalidateRecords } from './store.js';
-import { api, refreshWindow } from './api.js';
+import { api, entriesOf, refreshWindow } from './api.js';
 import { CopyTo } from './CopyTo.js';
 import { DeleteScope, ScopeChoice } from './DeleteScope.js';
 import { relationshipOptions, REL_LABEL } from './Relationship.js';
@@ -60,7 +60,8 @@ function senderSite(addr) {
 }
 
 // The same event on other calendars (#9), shown once in the grid: where
-// else it is, a way to open that copy, and "Not the same" for a wrong match.
+// else it is, "Open that copy", and "Not the same" for a wrong match. Small
+// and quiet: the line informs, its actions are words, never a bare icon.
 function AlsoOn({ occ }) {
   const [busy, setBusy] = useState(false);
   // The whole group, not only direct links: A and C may each be linked to B.
@@ -99,8 +100,8 @@ function AlsoOn({ occ }) {
   const notSame = async (d) => {
     setBusy(true);
     try {
-      await api('/duplicates/' + d.pairId, { method: 'POST', body: { status: 'dismissed' } });
-      toast('Shown as separate events again');
+      const res = await api('/duplicates/' + d.pairId, { method: 'POST', body: { status: 'dismissed' } });
+      toast('Shown as separate events again', { undo: entriesOf(res) });
       invalidateRecords(occ.eventId);
       refreshWindow();
     } catch (e) {
@@ -111,17 +112,19 @@ function AlsoOn({ occ }) {
   return html`<div class="bc-es-alsoon">
     <${Icon} name="stack" size=${15} />
     <span>Also on</span>
-    ${copies.map((d, i) => {
+    ${copies.map((d) => {
       const other = copyOcc(d);
       return html`<span class="bc-es-alsoon-item" key=${d.pairId}>
-        ${i > 0 && html`<span class="bc-es-alsoon-sep" aria-hidden="true">·</span>`}
-        ${other
-          ? html`<button type="button" class="bc-es-alsoon-cal" title="Open this copy" data-opens-event="" onClick=${() => openDetail(other.instanceId)}><${CalDot} cal=${fullCal(d.cal)} />${d.cal.name}</button>`
-          : html`<span class="bc-es-alsoon-cal"><${CalDot} cal=${fullCal(d.cal)} />${d.cal.name}</span>`}
-        <button type="button" class="bc-es-alsoon-split" disabled=${busy}
-          title=${'Not the same event: show the one on ' + d.cal.name + ' separately'}
+        <span class="bc-es-alsoon-cal"><${CalDot} cal=${fullCal(d.cal)} />${d.cal.name}</span>
+        ${other && html`<span class="bc-es-alsoon-sep" aria-hidden="true">·</span>
+          <button type="button" class="bc-link-btn" data-opens-event=""
+            aria-label=${'Open the copy on ' + d.cal.name}
+            onClick=${() => openDetail(other.instanceId)}>Open that copy</button>`}
+        <span class="bc-es-alsoon-sep" aria-hidden="true">·</span>
+        <button type="button" class="bc-link-btn" disabled=${busy}
+          title=${'Not the same event: show the one on ' + d.cal.name + ' as its own event'}
           aria-label=${'Not the same as the one on ' + d.cal.name}
-          onClick=${() => notSame(d)}><${Icon} name="close" size=${11} /></button>
+          onClick=${() => notSame(d)}>Not the same</button>
       </span>`;
     })}
   </div>`;

@@ -69,7 +69,7 @@ export const state = {
   // viewport is narrow or the pointer is coarse, month otherwise).
   settings: {
     defaultView: 'month', weekStart: 'sun', timeFormat: '12',
-    defaultCalendarId: null, theme: 'system', nlParseMode: 'smart',
+    defaultCalendarId: null, duplicateShows: 'own', theme: 'system', nlParseMode: 'smart',
     updateNotifications: 'all',
     sidebarActiveOnly: false,
     pluginHidden: {},

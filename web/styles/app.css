@@ -2041,6 +2041,10 @@ body.bc-dragging * { cursor: grabbing !important; }
 /* The title keeps its full width; the address takes only what is left after it and shrinks first. */
 .bc-search-loc { flex: 1 1 0; min-width: 0; color: var(--fg-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bc-search-date { margin-left: auto; color: var(--fg-muted); font-size: 12px; flex: none; }
+/* Where else the same event is (#9), on the result's line: each name opens that copy. */
+.bc-search-also { flex: none; color: var(--fg-muted); font-size: 12px; white-space: nowrap; }
+.bc-search-also-cal { color: var(--accent); cursor: pointer; }
+.bc-search-also-cal:hover { text-decoration: underline; }
 .bc-search-opts { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
 .bc-search-opts .bc-seg-btn { font-size: 13px; padding: 4px 10px; }
 .bc-search-cal { min-width: 0; max-width: 14em; font-size: 13px; padding: 4px 6px; }
@@ -4467,13 +4471,13 @@ button.bc-review-title { color: var(--fg); padding: 0; }
 .bc-es-invite .bc-es-seg { height: 36px; justify-self: start; margin-left: 34px; }
 /* The same event on other calendars (#9): one line under the calendar. */
 .bc-es-alsoon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13.5px; color: var(--fg-muted); }
-.bc-es-alsoon-item { display: inline-flex; align-items: center; gap: 4px; }
-.bc-es-alsoon-sep { margin: 0 4px 0 2px; color: var(--fg-muted); }
+/* Its parts flow in the line, so a long calendar name wraps the actions, never "Also on". */
+.bc-es-alsoon-item { display: contents; }
+.bc-es-alsoon-sep { color: var(--fg-muted); }
 .bc-es-alsoon-cal { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: inherit; color: var(--fg); }
-button.bc-es-alsoon-cal { cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .bc-es-alsoon-cal i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.bc-es-alsoon-split { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--fg-muted); cursor: pointer; }
-.bc-es-alsoon-split:hover { background: var(--bg-inset); color: var(--fg); }
+/* Its actions are words, as small as the line: the link buttons' colour, no padding of their own. */
+.bc-es-alsoon .bc-link-btn { padding: 0; font: inherit; white-space: nowrap; }
 /* Why an invitation can't be answered here, or that a reply didn't go (#70). */
 .bc-es-invite-note { margin: 0 0 0 34px; font-size: 13.5px; color: var(--fg-muted); }
 .bc-es-invite-note.is-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--danger); }
@@ -4790,8 +4794,8 @@ button.bc-es-alsoon-cal { cursor: pointer; text-decoration: underline; text-deco
   .bc-search-tags .bc-tag-chip { font-size: 13px; padding: 7px 12px; }
   .bc-search-group-label { padding: 12px 16px 4px; }
   .bc-search-row {
-    display: grid; grid-template-columns: 12px auto minmax(0, 1fr);
-    grid-template-areas: "dot title title" ". date loc" ". tags tags";
+    display: grid; grid-template-columns: 12px auto minmax(0, 1fr) auto;
+    grid-template-areas: "dot title title title" ". date loc also" ". tags tags tags";
     column-gap: 8px; row-gap: 3px; align-items: baseline; padding: 10px 16px; min-height: 56px;
   }
   .bc-search-row > :first-child { grid-area: dot; align-self: center; margin-top: 1px; }
@@ -4802,6 +4806,7 @@ button.bc-es-alsoon-cal { cursor: pointer; text-decoration: underline; text-deco
   .bc-search-date { grid-area: date; margin: 0; font-size: 13px; }
   .bc-search-loc { grid-area: loc; font-size: 13px; }
   .bc-search-loc::before { content: "\00b7\00a0"; }
+  .bc-search-also { grid-area: also; font-size: 13px; white-space: normal; }
   .bc-search-rowtags { grid-area: tags; flex-wrap: wrap; }
   .bc-search-row.is-selected { background: none; }
   .bc-search-row:active { background: var(--bg-inset); }

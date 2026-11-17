@@ -204,7 +204,7 @@ function undoJournal(\BetterCal\Infra\Db $db): void
 /** What hangs off events (tags, people, trip links, duplicate decisions, plugin data), for a setup whose events can be removed. */
 function eventLinkTables(\BetterCal\Infra\Db $db): void
 {
-    $db->run('CREATE TABLE IF NOT EXISTS event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, UNIQUE(event_a, event_b))');
+    $db->run('CREATE TABLE IF NOT EXISTS event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT, UNIQUE(event_a, event_b))');
     $db->run('CREATE TABLE IF NOT EXISTS event_plugin_data (event_id INTEGER NOT NULL, plugin_id TEXT NOT NULL, k TEXT NOT NULL, v_json TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (event_id, plugin_id, k))');
     $db->run('CREATE TABLE IF NOT EXISTS event_tags (event_id INTEGER NOT NULL, tag_id INTEGER NOT NULL, PRIMARY KEY (event_id, tag_id))');
     $db->run('CREATE TABLE IF NOT EXISTS event_people (event_id INTEGER NOT NULL, person_id INTEGER NOT NULL, PRIMARY KEY (event_id, person_id))');
@@ -2037,7 +2037,7 @@ $rdb->run('CREATE TABLE mail_admissions (id INTEGER PRIMARY KEY, user_id INTEGER
     $adb->run('CREATE TABLE event_tags (event_id INTEGER, tag_id INTEGER)');
     $adb->run('CREATE TABLE event_people (event_id INTEGER, person_id INTEGER)');
     $adb->run('CREATE TABLE event_links (id INTEGER PRIMARY KEY, container_id INTEGER, event_id INTEGER, position INTEGER)');
-    $adb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, UNIQUE(event_a, event_b))');
+    $adb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT, UNIQUE(event_a, event_b))');
     $adb->run('CREATE TABLE mail_admissions (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, message_key TEXT, sender_key TEXT, admitted_at TEXT, UNIQUE(user_id, kind, message_key))');
     undoJournal($adb);
     eventLinkTables($adb);
@@ -3919,19 +3919,44 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
     checkEq('dup classify: near in time only asks', 'possible', $D::classify($ev(1, 1, 'Vela', '2026-10-10 02:00:00'), $ev(2, 2, 'Vela', '2026-10-10 02:15:00'))['status']);
     checkEq('dup classify: "Lunch" on two calendars at noon only asks', 'possible', $D::classify($ev(1, 1, 'Lunch', '2026-10-10 19:00:00'), $ev(2, 2, 'Lunch', '2026-10-10 19:00:00'))['status']);
     check('dup classify: unrelated titles at one time are not a pair', $D::classify($ev(1, 1, 'Dentist', '2026-10-10 02:00:00'), $ev(2, 2, 'Standup', '2026-10-10 02:00:00')) === null);
-    checkEq('dup rank: Google beats local beats feed beats a booking', [4, 3, 2, 1], [
-        $D::rank([], ['provider' => 'google', 'kind' => 'subscribed']),
-        $D::rank([], ['provider' => 'ics', 'kind' => 'local']),
-        $D::rank([], ['provider' => 'ics', 'kind' => 'subscribed']),
-        $D::rank(['invite_json' => '{"kind":"booking"}'], ['provider' => 'ics', 'kind' => 'local']),
-    ]);
+    // Which copy shows (Duplicates::order): the default calendar, then your
+    // own calendars or Google as the setting says, then feeds, then bookings.
+    $own = ['defaultCalendarId' => 9, 'shows' => 'own'];
+    $google = ['defaultCalendarId' => 9, 'shows' => 'google'];
+    $copies = [
+        'default' => [['calendar_id' => 9], ['provider' => 'ics', 'kind' => 'local']],
+        'google' => [['calendar_id' => 2], ['provider' => 'google', 'kind' => 'subscribed']],
+        'own' => [['calendar_id' => 1], ['provider' => 'ics', 'kind' => 'local']],
+        'feed' => [['calendar_id' => 4], ['provider' => 'ics', 'kind' => 'subscribed']],
+        'booking' => [['calendar_id' => 3, 'invite_json' => '{"kind":"booking"}'], ['provider' => 'ics', 'kind' => 'local']],
+    ];
+    $ordered = static function (array $prefs) use ($copies, $D): array {
+        $by = array_map(static fn(array $c): int => $D::order($c[0], $c[1], $prefs), $copies);
+        arsort($by);
+        return array_keys($by);
+    };
+    checkEq('dup order: own calendars first (the default setting)', ['default', 'own', 'google', 'feed', 'booking'], $ordered($own));
+    checkEq('dup order: Google first when the setting says so', ['default', 'google', 'own', 'feed', 'booking'], $ordered($google));
+    checkEq('dup order: the default calendar wins whatever the setting, a booking on it too',
+        [true, true], [$D::order(['calendar_id' => 9, 'invite_json' => '{"kind":"booking"}'], ['provider' => 'ics', 'kind' => 'local'], $google) > $D::order(['calendar_id' => 2, 'location' => 'Sample Hall', 'description' => 'Notes'], ['provider' => 'google'], $google),
+            $D::order(['calendar_id' => 9], ['provider' => 'ics', 'kind' => 'local'], $own) > $D::order(['calendar_id' => 1, 'location' => 'Sample Hall', 'description' => 'Notes'], ['provider' => 'ics', 'kind' => 'local'], $own)]);
+    check('dup order: between two copies of one kind, the one with a place and notes',
+        $D::order(['calendar_id' => 1, 'location' => 'Sample Hall', 'description' => 'Notes'], ['kind' => 'local'], $own) > $D::order(['calendar_id' => 5, 'location' => 'Sample Hall'], ['kind' => 'local'], $own));
+    checkEq('dup order: no default calendar, nothing wins by it', $D::order(['calendar_id' => 1], ['kind' => 'local'], $own), $D::order(['calendar_id' => 1], ['kind' => 'local'], ['defaultCalendarId' => null, 'shows' => 'own']));
+    // A link holds while its copies meet in time; a repeating copy is matched
+    // instant by instant where drawn, never by its first start.
+    $at = static fn(string $start, ?string $rrule = null, int $allDay = 0): array => ['start_utc' => $start, 'all_day' => $allDay, 'tzid' => 'UTC', 'rrule' => $rrule];
+    checkEq('dup together: the same moment, half an hour apart, a day apart, repeating a day apart',
+        [true, true, false, true],
+        [$D::together($at('2026-10-10 02:00:00'), $at('2026-10-10 02:00:00')), $D::together($at('2026-10-10 02:00:00'), $at('2026-10-10 02:30:00')),
+            $D::together($at('2026-10-10 02:00:00'), $at('2026-10-11 02:00:00')), $D::together($at('2026-10-10 02:00:00', 'FREQ=WEEKLY'), $at('2026-10-11 02:00:00', 'FREQ=WEEKLY'))]);
 
     $ddb = new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]);
     $ddb->run("CREATE TABLE users (id INTEGER PRIMARY KEY, change_seq INTEGER NOT NULL DEFAULT 0)");
     $ddb->run("CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, kind TEXT, role TEXT, provider TEXT)");
     davJournal($ddb);
     $ddb->run("CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, calendar_id INTEGER, uid TEXT, title TEXT, start_utc TEXT, end_utc TEXT, all_day INTEGER DEFAULT 0, tzid TEXT DEFAULT 'UTC', rrule TEXT, recurrence_instance_utc TEXT, recurrence_parent_id INTEGER, status TEXT DEFAULT 'confirmed', show_as TEXT NOT NULL DEFAULT 'busy', is_container INTEGER DEFAULT 0, deleted_at TEXT, invite_json TEXT, reminders_json TEXT, source TEXT DEFAULT 'local', created_via TEXT DEFAULT 'web')");
-    $ddb->run("CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT)");
+    $ddb->run("CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT)");
     undoJournal($ddb);
     eventLinkTables($ddb);
     $ddb->run("INSERT INTO users (id) VALUES (1)");
@@ -3981,12 +4006,36 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
         $rows[(int) $r['id']] = $r;
     }
     $cals = [1 => ['provider' => 'ics', 'kind' => 'local'], 2 => ['provider' => 'google', 'kind' => 'subscribed'], 3 => ['provider' => 'ics', 'kind' => 'local'], 4 => ['provider' => 'ics', 'kind' => 'subscribed']];
-    $quiet = $dups->silenced($rows, static fn(array $r): bool => $r['reminders_json'] !== null || (int) $r['calendar_id'] === 3, $cals);
+    $prefs = ['defaultCalendarId' => null, 'shows' => 'google'];
+    $quiet = $dups->silenced($rows, static fn(array $r): bool => $r['reminders_json'] !== null || (int) $r['calendar_id'] === 3, $cals, $prefs);
     check('dup reminders: the copy with reminders speaks though Google ranks higher', !isset($quiet[10]) && isset($quiet[11]));
+    $both = $dups->silenced($rows, static fn(array $_r): bool => true, $cals, $prefs);
+    check('dup reminders: with both able to remind, the copy the order puts first speaks', isset($both[10]) && !isset($both[11]));
+    $hiddenGoogle = $cals;
+    $hiddenGoogle[2]['visible'] = 0;
+    $both = $dups->silenced($rows, static fn(array $_r): bool => true, $hiddenGoogle, $prefs);
+    check('dup reminders: a copy on a shown calendar speaks before one on a hidden calendar', !isset($both[10]) && isset($both[11]));
     check('dup reminders: unreviewed external matches silence neither copy', !isset($quiet[20]) && !isset($quiet[21]));
     $externalPairId = (int) $ddb->scalar('SELECT id FROM event_duplicates WHERE event_a = 20 AND event_b = 21');
     $dups->decide(1, $externalPairId, 'linked');
     checkEq('dup decide: owner confirmation links the external pair', 'linked', $ddb->scalar('SELECT status FROM event_duplicates WHERE id = ?', [$externalPairId]));
+    checkEq('dup decide: the pair keeps the starts it was answered at', [$soon, $soon], array_values($ddb->one('SELECT start_a, start_b FROM event_duplicates WHERE id = ?', [$externalPairId])));
+    check('dup decide: the decision is undoable (snapshots kept)', $ddb->scalar("SELECT before_json IS NOT NULL AND after_json IS NOT NULL FROM mutations WHERE source = 'dedup:owner' ORDER BY id DESC LIMIT 1") == 1);
+    // One copy moved a day: the link no longer holds, and the pair asks again.
+    $nextDay = (new DateTimeImmutable($soon))->modify('+1 day')->format('Y-m-d H:i:s');
+    $ddb->run('UPDATE events SET start_utc = ?, end_utc = ? WHERE id = 21', [$nextDay, (new DateTimeImmutable($nextDay))->modify('+1 hour')->format('Y-m-d H:i:s')]);
+    $moved = [];
+    foreach ($ddb->all('SELECT * FROM events WHERE id IN (20, 21)') as $r) {
+        $moved[(int) $r['id']] = $r;
+    }
+    check('dup moved: a copy moved a day is linked to nothing, and both remind',
+        $dups->linkedFor([20, 21]) === [] && $dups->silenced($moved, static fn(array $_r): bool => true, $cals, $prefs) === []);
+    checkEq('dup moved: the pair apart waits in Review', [$externalPairId], array_map(static fn(array $p): int => (int) $p['id'], $dups->apart(1)));
+    $dups->decide(1, $externalPairId, 'linked');
+    check('dup moved: "Same event" at these times is not asked again, and the copies still show apart',
+        $dups->apart(1) === [] && $dups->linkedFor([20, 21]) === []);
+    $ddb->run('UPDATE events SET start_utc = ?, end_utc = ? WHERE id = 21', [$soon, $soonEnd]);
+    check('dup moved: moved back, shown as one again', ($dups->linkedFor([20])[20][0]['eventId'] ?? null) === 21 && $dups->apart(1) === []);
     $possibleId = (int) $ddb->scalar("SELECT id FROM event_duplicates WHERE status = 'possible' AND event_a = 30 AND event_b = 31");
     $dups->decide(1, $possibleId, 'dismissed');
     checkEq('dup decide: dismissed by the owner', 'dismissed', $ddb->scalar('SELECT status FROM event_duplicates WHERE id = ?', [$possibleId]));
@@ -3996,7 +4045,7 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
     foreach ($ddb->all('SELECT * FROM events WHERE id IN (60, 61)') as $r) {
         $spokes[(int) $r['id']] = $r;
     }
-    $spokeQuiet = $dups->silenced($spokes, static fn(array $_r): bool => true, $cals);
+    $spokeQuiet = $dups->silenced($spokes, static fn(array $_r): bool => true, $cals, $prefs);
     checkEq('dup reminders: possible spokes both keep their reminders', 0, count($spokeQuiet));
 
     // Phase 15 / F7: external calendars can put many distinct events at one
@@ -4038,7 +4087,7 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
     $budgetDb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, kind TEXT, role TEXT, provider TEXT)');
     davJournal($budgetDb);
     $budgetDb->run('CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, calendar_id INTEGER, uid TEXT, title TEXT, start_utc TEXT, all_day INTEGER, tzid TEXT, rrule TEXT, recurrence_instance_utc TEXT, status TEXT, is_container INTEGER, deleted_at TEXT, source TEXT, created_via TEXT)');
-    $budgetDb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, UNIQUE(event_a, event_b))');
+    $budgetDb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT, UNIQUE(event_a, event_b))');
     undoJournal($budgetDb);
     eventLinkTables($budgetDb);
     $budgetDb->run('INSERT INTO users (id) VALUES (1)');
@@ -4135,7 +4184,7 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
     $rotateDb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, role TEXT, provider TEXT)');
     davJournal($rotateDb);
     $rotateDb->run('CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, calendar_id INTEGER, uid TEXT, title TEXT, start_utc TEXT, all_day INTEGER, tzid TEXT, rrule TEXT, recurrence_instance_utc TEXT, status TEXT, is_container INTEGER, deleted_at TEXT, source TEXT, created_via TEXT)');
-    $rotateDb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, UNIQUE(event_a, event_b))');
+    $rotateDb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT, UNIQUE(event_a, event_b))');
     undoJournal($rotateDb);
     eventLinkTables($rotateDb);
     $rotateDb->run('INSERT INTO users (id) VALUES (1)');
@@ -4165,7 +4214,7 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
     $uidDb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, role TEXT, provider TEXT)');
     davJournal($uidDb);
     $uidDb->run('CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, calendar_id INTEGER, uid TEXT, title TEXT, start_utc TEXT, all_day INTEGER, tzid TEXT, rrule TEXT, recurrence_instance_utc TEXT, status TEXT, is_container INTEGER, deleted_at TEXT, source TEXT, created_via TEXT)');
-    $uidDb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, UNIQUE(event_a, event_b))');
+    $uidDb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT, UNIQUE(event_a, event_b))');
     undoJournal($uidDb);
     eventLinkTables($uidDb);
     $uidDb->run('INSERT INTO users (id) VALUES (1)');
@@ -5673,10 +5722,10 @@ checkEq('all-day weekly in UTC unchanged', ['2026-08-31 00:00:00', '2026-09-02 0
 {
     $rmdb = new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]);
     $rmdb->run('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, settings_json TEXT)');
-    $rmdb->run("CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, provider TEXT, settings_json TEXT, role TEXT, created_at TEXT DEFAULT '2026-01-01 00:00:00')");
+    $rmdb->run("CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, provider TEXT, name TEXT, settings_json TEXT, role TEXT, visible INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT '2026-01-01 00:00:00')");
     davJournal($rmdb);
     $rmdb->run("CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, calendar_id INTEGER, uid TEXT, title TEXT, start_utc TEXT, end_utc TEXT, all_day INTEGER, tzid TEXT, rrule TEXT, exdates_json TEXT, recurrence_instance_utc TEXT, recurrence_parent_id INTEGER, status TEXT DEFAULT 'confirmed', show_as TEXT NOT NULL DEFAULT 'busy', source TEXT DEFAULT 'local', attendance TEXT DEFAULT 'none', deleted_at TEXT, reminders_json TEXT, location TEXT, location_lat REAL, location_lng REAL, url TEXT, description TEXT, floating INTEGER DEFAULT 0)");
-    $rmdb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, event_a INTEGER, event_b INTEGER, status TEXT)');
+    $rmdb->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, start_a TEXT, start_b TEXT)');
     $rmdb->run('INSERT INTO users VALUES (1, ?, ?)', ['owner@example.com', json_encode(['tz' => 'America/Los_Angeles', 'reminderAllDay' => [['daysBefore' => 0, 'time' => '18:00']]])]);
     $rmdb->run("INSERT INTO calendars (id, user_id, kind, provider, settings_json, role) VALUES (1, 1, 'local', 'ics', NULL, 'mine')");
     $rmdb->run("INSERT INTO events (id, user_id, calendar_id, uid, title, start_utc, end_utc, all_day, tzid) VALUES (1, 1, 1, 'a', 'Imported day', '2026-10-10 00:00:00', '2026-10-11 00:00:00', 1, 'UTC')");
@@ -9480,7 +9529,7 @@ return new class implements BetterCal\Plugin\PluginInterface, BetterCal\Plugin\E
     $gw->run('CREATE TABLE event_tags (event_id INTEGER, tag_id INTEGER)');
     $gw->run('CREATE TABLE event_people (event_id INTEGER, person_id INTEGER)');
     $gw->run('CREATE TABLE event_links (id INTEGER PRIMARY KEY, container_id INTEGER, event_id INTEGER, position INTEGER)');
-    $gw->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, UNIQUE(event_a, event_b))');
+    $gw->run('CREATE TABLE event_duplicates (id INTEGER PRIMARY KEY, user_id INTEGER, event_a INTEGER, event_b INTEGER, status TEXT, basis TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT, start_a TEXT, start_b TEXT, UNIQUE(event_a, event_b))');
     undoJournal($gw);
     eventLinkTables($gw);
     $gw->run('CREATE TABLE filter_evals (id INTEGER PRIMARY KEY, filter_id INTEGER, event_id INTEGER, verdict TEXT, score REAL, evaluated_at TEXT)');

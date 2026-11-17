@@ -4,6 +4,22 @@ Better-Cal uses [semantic versioning](https://semver.org). Minor versions bring 
 
 Security fixes are tracked privately as GitHub security advisories until they ship, then published; [SECURITY.md](SECURITY.md#past-advisories) lists past advisories with the affected and patched versions.
 
+## Unreleased
+
+**The same event on two calendars**
+- **Your default calendar's copy is the one shown.** After it, a new setting decides: Settings, "When the same event is on two calendars, show the one on", My calendars here (the default) or Google Calendar.
+- **A copy moved to another day shows on that day,** and reminds. Review asks: "Shown as one event until one copy moved. Still the same event?"
+- **Undo after "Not the same" and after either answer in Review.**
+- **Search lists the copy on a calendar you show,** never one on a hidden calendar, and says "also on" with the other calendars; click a name to open that copy.
+- **An event's "Also on" line says "Open that copy" and "Not the same"** in words, in place of a clickable calendar name and a bare X.
+
+**What an upgrade changes or loses**
+- Nothing is lost. One migration adds two columns to the pairs of duplicates; nothing is rewritten.
+- Pairs linked before the update carry no record of the times they were linked at, so one whose copies are now apart is asked about once in Review.
+- With the update, the copy on your default calendar, then on your own calendars, shows in place of Google's; Settings switches it back.
+
+For API users ([docs/api-contract.md](docs/api-contract.md)): `dupOrder` on linked occurrences; `dupes` lists only copies that still meet in time; `duplicateShows` in settings; a Review `duplicate` item's `detail.moved`; `POST /duplicates/:pairId` is undoable.
+
 ## 1.5.9 (2026-11-16)
 
 Google calendars, finishing what 1.5.7 started: one day of a repeating event, and Undo. Also a location's text read before any lookup, and more kept about where an event came from.

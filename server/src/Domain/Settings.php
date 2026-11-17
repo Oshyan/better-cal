@@ -187,6 +187,9 @@ final class Settings
         'weekStart' => 'sun',
         'timeFormat' => '12',
         'defaultCalendarId' => null,
+        // The same event on two calendars (#9): after the default calendar,
+        // which copy shows, your own calendars here or Google's (Duplicates::order).
+        'duplicateShows' => 'own',
         'theme' => 'system',
         'nlParseMode' => 'smart',
         // Reminder delivery channel: push | email | both | push-fallback
@@ -352,6 +355,14 @@ final class Settings
             // Persist only known keys so stale/renamed keys never accumulate.
             $merged = array_intersect_key($merged, self::DEFAULTS);
             $this->db->update('users', ['settings_json' => json_encode($merged)], 'id = ?', [$userId]);
+            // Which copy of a duplicate shows follows both (Duplicates::order,
+            // served on each occurrence): open tabs fetch the window again.
+            foreach (['duplicateShows', 'defaultCalendarId'] as $key) {
+                if (array_key_exists($key, $updates) && $updates[$key] !== ($stored[$key] ?? null)) {
+                    \BetterCal\Dav\ChangeLog::touchAccount($this->db, $userId);
+                    break;
+                }
+            }
             if (array_key_exists('notifyEmail', $updates) && ($updates['notifyEmail'] ?? null) !== (($stored['notifyEmail'] ?? null))) {
                 (new Undo($this->db))->record($userId, 'settings', $userId, 'update', null, null,
                     $updates['notifyEmail'] ? 'Reminder email now goes to ' . $updates['notifyEmail'] : 'Reminder email goes to the account address again');
@@ -450,6 +461,7 @@ final class Settings
                 'notifyEmail' => self::email($key, $value),
                 'overviewMode' => self::enum($key, $value, ['month', '3day']),
                 'defaultCalendarId' => self::calendarId($value),
+                'duplicateShows' => self::enum($key, $value, Duplicates::SHOWS),
                 'defaultViewId' => self::positiveIntOrNull($key, $value),
                 'folderVisibility' => self::folderVisibility($value),
                 'sidebarActiveOnly' => self::bool($key, $value),

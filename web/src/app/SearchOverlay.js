@@ -188,7 +188,9 @@ export function SearchOverlay() {
     if (inputRef.current) inputRef.current.focus();
   };
 
-  // The same event on two calendars is one result (#9).
+  // The same event on two calendars is one result (#9): search finds hidden
+  // calendars too, and a copy on a shown calendar is the one listed. The
+  // result names where else it is ("also on"), each name opening that copy.
   const flat = collapseDuplicates(results || [], new Map(state.calendars.map((c) => [c.id, c])));
   const now = Date.now();
   // The server says which results are still to come (a running series is,
@@ -238,6 +240,13 @@ export function SearchOverlay() {
           ${occ.tags.map((t) => html`<span key=${t} class="bc-tag-chip">#${t}</span>`)}
         </span>`}
         ${occ.location && html`<span class="bc-search-loc" title=${occ.location}>${isPendingLocation(occ.location) ? 'After RSVP' : occ.location}</span>`}
+        ${occ.alsoOn && occ.alsoOn.length > 0 && html`<span class="bc-search-also">also on ${occ.alsoOn.map((x, n) => {
+          const other = (results || []).find((r) => r.instanceId === x.instanceId);
+          const name = state.calendars.find((c) => c.id === x.calendarId)?.name || 'another calendar';
+          // Inside the row's button: a click here opens that copy, not the row's.
+          return html`${n > 0 ? ', ' : ''}<span key=${x.instanceId} class="bc-search-also-cal" title=${'Open the copy on ' + name}
+            onClick=${(e) => { e.stopPropagation(); if (other) go(other); }}>${name}</span>`;
+        })}</span>`}
         <span class="bc-search-date">${whenText(occ)}</span>
       </button>`;
     })}

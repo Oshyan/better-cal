@@ -336,33 +336,40 @@ final class ReviewController
             ];
         }
 
-        foreach ($this->duplicates?->possible($userId) ?? [] as $p) {
-            $copy = static fn(string $s): array => [
-                'eventId' => (int) $p[$s . '_id'],
-                'title' => (string) $p[$s . '_title'],
-                'calendar' => (string) $p[$s . '_cal'],
-                'allDay' => (int) $p[$s . '_all_day'] === 1,
-                'start' => (int) $p[$s . '_all_day'] === 1
-                    ? substr((string) $p[$s . '_start'], 0, 10)
-                    : Time::dbToIso((string) $p[$s . '_start'], (string) $p[$s . '_tzid']),
-            ];
-            $a = $copy('a');
-            $b = $copy('b');
-            $where = $a['calendar'] === $b['calendar'] ? "twice on {$a['calendar']}" : "on {$a['calendar']} and {$b['calendar']}";
-            $items[] = [
-                'key' => 'duplicate:' . $p['id'],
-                'kind' => 'duplicate',
-                'status' => 'open',
-                'title' => $a['title'],
-                'summary' => "Possibly the same event, $where" . ($a['title'] !== $b['title'] ? " (\"{$a['title']}\" and \"{$b['title']}\")" : '') . '. Confirming will make it show once.',
-                'createdAt' => Time::dbToIso((string) $p['created_at'], 'UTC'),
-                'eventId' => $a['eventId'],
-                'detail' => ['pairId' => (int) $p['id'], 'a' => $a, 'b' => $b],
-                'actions' => [
-                    self::action('linked', 'Same event', "/duplicates/{$p['id']}", ['status' => 'linked']),
-                    self::action('dismissed', 'Not the same', "/duplicates/{$p['id']}", ['status' => 'dismissed']),
-                ],
-            ];
+        // Possible duplicates, and linked ones whose copies have come apart
+        // in time (Duplicates::apart): one kind, two questions.
+        $copy = static fn(array $p, string $s): array => [
+            'eventId' => (int) $p[$s . '_id'],
+            'title' => (string) $p[$s . '_title'],
+            'calendar' => (string) $p[$s . '_cal'],
+            'allDay' => (int) $p[$s . '_all_day'] === 1,
+            'start' => (int) $p[$s . '_all_day'] === 1
+                ? substr((string) $p[$s . '_start'], 0, 10)
+                : Time::dbToIso((string) $p[$s . '_start'], (string) $p[$s . '_tzid']),
+        ];
+        foreach ([[false, $this->duplicates?->possible($userId) ?? []], [true, $this->duplicates?->apart($userId) ?? []]] as [$moved, $pairs]) {
+            foreach ($pairs as $p) {
+                $a = $copy($p, 'a');
+                $b = $copy($p, 'b');
+                $where = $a['calendar'] === $b['calendar'] ? "twice on {$a['calendar']}" : "on {$a['calendar']} and {$b['calendar']}";
+                $items[] = [
+                    'key' => 'duplicate:' . $p['id'],
+                    'kind' => 'duplicate',
+                    'status' => 'open',
+                    'title' => $a['title'],
+                    'summary' => $moved
+                        ? 'Shown as one event until one copy moved. Still the same event?'
+                        : "Possibly the same event, $where" . ($a['title'] !== $b['title'] ? " (\"{$a['title']}\" and \"{$b['title']}\")" : '') . '. Confirming will make it show once.',
+                    // A pair apart counts from when it was linked or last answered.
+                    'createdAt' => Time::dbToIso((string) ($moved ? ($p['decided_at'] ?? $p['created_at']) : $p['created_at']), 'UTC'),
+                    'eventId' => $a['eventId'],
+                    'detail' => ['pairId' => (int) $p['id'], 'moved' => $moved, 'a' => $a, 'b' => $b],
+                    'actions' => [
+                        self::action('linked', 'Same event', "/duplicates/{$p['id']}", ['status' => 'linked']),
+                        self::action('dismissed', 'Not the same', "/duplicates/{$p['id']}", ['status' => 'dismissed']),
+                    ],
+                ];
+            }
         }
 
         // Every item about an event says how to open it.
@@ -402,7 +409,7 @@ final class ReviewController
             'model_limit' => $this->queue->openCount($userId, ReviewQueue::KIND_MODEL_LIMIT),
             'rsvp' => count($this->queue->invitationsAwaitingReply($userId)),
             'proposal' => count($this->proposals->listFor($userId, 'open')),
-            'duplicate' => count($this->duplicates?->possible($userId) ?? []),
+            'duplicate' => count($this->duplicates?->possible($userId) ?? []) + count($this->duplicates?->apart($userId) ?? []),
             'subscription' => count(array_filter($this->queue->subscriptionNotices($userId, $this->calendars->subscriptionsAwaitingReview($userId)), static fn(array $n): bool => $n['status'] === 'open')),
             'plugin' => count($this->plugins?->turnedOffByRevokedKey() ?? []),
             'google_half' => count(array_filter($this->queue->halfDoneNotices($userId), static fn(array $n): bool => $n['status'] === 'open')),

@@ -135,7 +135,7 @@ return static function (Db $db): void {
                 $rows[(int) $r['id']] = $r;
             }
             $cals = [$other => ['provider' => 'ics', 'kind' => 'local'], $hiddenTwin => ['provider' => 'google', 'kind' => 'subscribed']];
-            checkEq('duplicates pass: one copy of the pair reminds', 1, count((new Duplicates($db))->silenced($rows, static fn(array $_r): bool => true, $cals)));
+            checkEq('duplicates pass: one copy of the pair reminds', 1, count((new Duplicates($db))->silenced($rows, static fn(array $_r): bool => true, $cals, Duplicates::prefs($db, $u))));
         });
 
         scenario('duplicates pass: a new duplicate elsewhere is still linked', function () use ($db, $u, $connect, $copy, $pass): void {

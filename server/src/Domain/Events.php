@@ -370,6 +370,14 @@ final class Events
         return !empty($row['recurrence_parent_id']) ? (int) $row['recurrence_parent_id'] : (int) $row['id'];
     }
 
+    /** @var array<int,array> user id => Duplicates::prefs, memoized per request */
+    private array $dupPrefs = [];
+
+    private function dupPrefs(int $userId): array
+    {
+        return $this->dupPrefs[$userId] ??= Duplicates::prefs($this->db, $userId);
+    }
+
     private function duplicates(): Duplicates
     {
         return $this->duplicates ??= new Duplicates($this->db);
@@ -1471,11 +1479,12 @@ final class Events
     {
         if ($this->calMeta === null) {
             $this->calMeta = [];
-            foreach ($this->db->all('SELECT id, created_at, kind, role, settings_json FROM calendars') as $c) {
+            foreach ($this->db->all('SELECT id, created_at, kind, provider, role, settings_json FROM calendars') as $c) {
                 $defaults = Reminders::calendarDefaults($c['settings_json'] ?? null);
                 $this->calMeta[(int) $c['id']] = [
                     'createdAt' => Time::fromDb((string) $c['created_at']),
                     'kind' => (string) $c['kind'],
+                    'provider' => (string) ($c['provider'] ?? 'ics'),
                     'role' => (string) ($c['role'] ?? 'mine'),
                     'reminderDefaults' => $defaults,
                 ];
@@ -3456,6 +3465,11 @@ final class Events
             // The same event on other calendars (#9): the client shows one.
             // Linked by series, so a moved occurrence carries its series' copies.
             'dupes' => $links['dupes'][self::seriesId($row)] ?? [],
+            // Which copy of a linked group shows, by the one order
+            // (Duplicates::order): the app draws the highest among the copies
+            // it shows. Sent only with dupes.
+            'dupOrder' => isset($links['dupes'][self::seriesId($row)])
+                ? Duplicates::order($row, $calMeta ?? [], $this->dupPrefs((int) $row['user_id'])) : null,
             'styleJson' => $style ?: null,
             'createdAt' => Time::iso($createdAt),
             'updatedAt' => Time::iso(Time::fromDb((string) $row['updated_at'])),

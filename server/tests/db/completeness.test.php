@@ -616,8 +616,9 @@ return static function (Db $db): void {
             $journaled('an email admitted and its event made', fn() => (new MailAdmission($db))->createEvent($u, 'sample-message-key', 'host@example.test', fn(): int => (int) $d->events->create($u, eventAt($inviteCal, 'Admitted', '2026-12-23'))['eventId']));
         });
 
-        // The duplicate check and the person's word on a pair: the pairs are
-        // the check's own, outside undo; Activity gets a note of each.
+        // The duplicate check and the person's word on a pair: the check's
+        // pairs are its own, outside undo, with a note in Activity; the
+        // person's word keeps the pair before and after, and undoes.
         scenario('journal: the duplicate check', function () use ($db, $d, $u, $home, $journaled): void {
             $twin = (int) $d->calendars->create($u, ['name' => 'Twin'])['id'];
             $d->events->create($u, eventAt($home, 'Sample recital', '2026-12-24'));
@@ -626,7 +627,7 @@ return static function (Db $db): void {
             $journaled('the duplicate check: pairs found', fn() => $duplicates->scan($u), true, false);
             $pair = (int) $db->scalar('SELECT MAX(id) FROM event_duplicates WHERE user_id = ?', [$u]);
             check('duplicates: the check found the pair', $pair > 0);
-            $journaled('a pair decided: not the same event', fn() => $duplicates->decide($u, $pair, 'dismissed'), true, false);
+            $journaled('a pair decided: not the same event', fn() => $duplicates->decide($u, $pair, 'dismissed'));
         });
 
         // A plugin's proposals: the proposal is the plugin's, outside undo;

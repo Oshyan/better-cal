@@ -19,9 +19,15 @@ use BetterCal\Support\Time;
  * event_duplicates: `linked` when sure (the same UID on two calendars, or
  * the same title at the same moment on two calendars), `possible` when only
  * close (Review asks), `dismissed` once the owner says they differ. The
- * client shows a linked group as one event, the copy from the most live
- * source, and the event's details say where else it is. Reminders fire from
- * one copy only.
+ * client shows a linked group as one event, the copy order() puts first
+ * among those it shows, and the event's details say where else it is.
+ * Reminders fire from one copy only.
+ *
+ * A link holds only while its copies still meet in time (together(), read
+ * from the events as they are now wherever links are read: linkedFor). A
+ * copy moved to another day is drawn on its own day and reminds, and the
+ * pair goes back to Review as a question (apart()), computed from the
+ * data, never by a scan rewriting its status.
  *
  * What a stored link is for decides which are stored (#317): its readers are
  * the views and search (linkedFor; any date a person can go to, and the
@@ -179,22 +185,74 @@ final class Duplicates
             && !str_starts_with($via, 'plugin:');
     }
 
+    /** The setting that decides between your own calendars here and Google (Settings duplicateShows). */
+    public const SHOWS = ['own', 'google'];
+
     /**
-     * Which copy of a linked group to show, and to remind from: the most
-     * live source first. Google (edited in place, always current), then
-     * your own calendars, then feeds, then bookings read from mail.
+     * Which copy of a linked group to show, and to remind from: the higher
+     * wins, and between equals the lower event id. The one definition; the
+     * app picks by it (served as each occurrence's dupOrder) among the
+     * copies it shows, and silenced() by it among the copies that remind.
+     * The account's default calendar (where new events go) first; then the
+     * person's own calendars here or Google, as $prefs['shows'] says
+     * (Settings duplicateShows, own first by default); then feeds; then
+     * bookings read from mail. Between two copies of one kind, the one with
+     * a place and notes. Whether a copy's calendar is shown comes before all
+     * of this, and is decided where that is known: the app's calendars for
+     * what it draws, the calendar's stored visibility for reminders.
+     *
+     * @param array{defaultCalendarId:?int,shows:string} $prefs
      */
-    public static function rank(array $row, array $calendar): int
+    public static function order(array $row, array $calendar, array $prefs): int
     {
-        if (($calendar['provider'] ?? 'ics') === 'google') {
-            return 4;
-        }
+        $ownFirst = ($prefs['shows'] ?? 'own') !== 'google';
         $invite = $row['invite_json'] ?? null;
         $invite = is_string($invite) ? json_decode($invite, true) : $invite;
-        if (is_array($invite) && Rsvp::kind($invite) === 'booking') {
-            return 1;
+        $tier = match (true) {
+            ($prefs['defaultCalendarId'] ?? null) !== null && (int) $row['calendar_id'] === (int) $prefs['defaultCalendarId'] => 5,
+            ($calendar['provider'] ?? 'ics') === 'google' => $ownFirst ? 3 : 4,
+            is_array($invite) && Rsvp::kind($invite) === 'booking' => 1,
+            ($calendar['kind'] ?? 'local') === 'local' => $ownFirst ? 4 : 3,
+            default => 2,
+        };
+        $filled = (trim((string) ($row['location'] ?? '')) !== '' ? 1 : 0) + (trim((string) ($row['description'] ?? '')) !== '' ? 1 : 0);
+        return $tier * 10 + $filled;
+    }
+
+    /**
+     * What order() reads of the account: its default calendar and the
+     * duplicateShows setting.
+     *
+     * @return array{defaultCalendarId:?int,shows:string}
+     */
+    public static function prefs(Db $db, int $userId): array
+    {
+        $raw = $db->scalar('SELECT settings_json FROM users WHERE id = ?', [$userId]);
+        $settings = is_string($raw) ? json_decode($raw, true) : null;
+        $shows = is_array($settings) ? ($settings['duplicateShows'] ?? null) : null;
+        return [
+            'defaultCalendarId' => Settings::defaultCalendarId($db, $userId),
+            'shows' => in_array($shows, self::SHOWS, true) ? $shows : Settings::DEFAULTS['duplicateShows'],
+        ];
+    }
+
+    /**
+     * Whether two linked copies still stand for one event: they meet in
+     * time by the test that judges a pair (when()), or either repeats. A
+     * repeating event's copies are matched instant by instant where they
+     * are drawn (ui/duplicates.js keys a repeating group by its start), so
+     * a day moved off one copy is drawn on its own already, and a first
+     * start that differs (a feed that trims its past) is no sign of a move.
+     *
+     * @param array{start_utc:string,all_day:int|string,tzid:string,rrule:?string} $a
+     * @param array{start_utc:string,all_day:int|string,tzid:string,rrule:?string} $b
+     */
+    public static function together(array $a, array $b, ?string $homeTzid = null): bool
+    {
+        if (($a['rrule'] ?? null) !== null || ($b['rrule'] ?? null) !== null) {
+            return true;
         }
-        return ($calendar['kind'] ?? 'local') === 'local' ? 3 : 2;
+        return self::when($a, $b, $homeTzid) !== null;
     }
 
     // ---- Scanning ------------------------------------------------------------------
@@ -802,7 +860,15 @@ final class Duplicates
         if ($found === []) {
             return $counts;
         }
-        $this->db->tx(function () use ($found, $userId, &$counts, &$stored): void {
+        // Each copy's start as the pair is made (migration 083).
+        $starts = [];
+        foreach (array_chunk(array_values(array_unique(array_merge(array_column($found, 'event_a'), array_column($found, 'event_b')))), 400) as $chunk) {
+            [$in, $params] = Db::in($chunk);
+            foreach ($this->db->all("SELECT id, start_utc FROM events WHERE id IN $in", $params) as $row) {
+                $starts[(int) $row['id']] = (string) $row['start_utc'];
+            }
+        }
+        $this->db->tx(function () use ($found, $userId, $starts, &$counts, &$stored): void {
             foreach ($found as $pair) {
                 if ($this->db->scalar(
                     'SELECT id FROM event_duplicates WHERE user_id = ? AND event_a = ? AND event_b = ? LIMIT 1',
@@ -816,6 +882,8 @@ final class Duplicates
                     'event_b' => $pair['event_b'],
                     'status' => $pair['status'],
                     'basis' => $pair['basis'],
+                    'start_a' => $starts[(int) $pair['event_a']] ?? null,
+                    'start_b' => $starts[(int) $pair['event_b']] ?? null,
                 ]);
                 $counts[$pair['status']]++;
                 $stored[] = $pair;
@@ -876,7 +944,10 @@ final class Duplicates
      * whole connected component even when its sparse hub is outside the
      * current window. Traversal and output are bounded so a legacy dense
      * graph cannot turn a window or reminder read into an all-pairs load.
-     * Deleted copies drop out.
+     * Deleted copies drop out, and so does a link whose copies no longer
+     * meet in time (together(), on the events as they are now): the moment
+     * a copy moves it is drawn on its own day and reminds, and the pair
+     * waits in Review (apart()).
      *
      * @param list<int> $eventIds
      * @return array<int, list<array{pairId:int,eventId:int,calendarId:int,groupId:int}>>
@@ -910,7 +981,9 @@ final class Duplicates
                 $queries++;
                 [$in, $params] = Db::in($chunk);
                 foreach ($this->db->all(
-                    "SELECT p.id, p.event_a, p.event_b, a.calendar_id AS cal_a, b.calendar_id AS cal_b
+                    "SELECT p.id, p.user_id, p.event_a, p.event_b, a.calendar_id AS cal_a, b.calendar_id AS cal_b,
+                            a.start_utc AS a_start, a.all_day AS a_all_day, a.tzid AS a_tzid, a.rrule AS a_rrule,
+                            b.start_utc AS b_start, b.all_day AS b_all_day, b.tzid AS b_tzid, b.rrule AS b_rrule
                      FROM event_duplicates p
                      JOIN events a ON a.id = p.event_a AND a.deleted_at IS NULL
                      JOIN events b ON b.id = p.event_b AND b.deleted_at IS NULL
@@ -919,7 +992,7 @@ final class Duplicates
                     [...$params, ...$params]
                 ) as $edge) {
                     $edgeId = (int) $edge['id'];
-                    if (isset($edges[$edgeId])) {
+                    if (isset($edges[$edgeId]) || !$this->stillTogether($edge)) {
                         continue;
                     }
                     if (count($edges) >= $maxEdges) {
@@ -968,17 +1041,33 @@ final class Duplicates
         return $out;
     }
 
+    /** @var array<int,?string> user id => Home zone, for together() */
+    private array $homeTzids = [];
+
+    /** together() for one row of event_duplicates read with its copies' times (a_start, a_all_day, ... b_rrule). */
+    private function stillTogether(array $pair): bool
+    {
+        $userId = (int) $pair['user_id'];
+        if (!array_key_exists($userId, $this->homeTzids)) {
+            $this->homeTzids[$userId] = Settings::homeTzid($this->db, $userId);
+        }
+        $side = static fn(string $s): array => ['start_utc' => (string) $pair[$s . '_start'], 'all_day' => $pair[$s . '_all_day'], 'tzid' => (string) $pair[$s . '_tzid'], 'rrule' => $pair[$s . '_rrule']];
+        return self::together($side('a'), $side('b'), $this->homeTzids[$userId]);
+    }
+
     /**
      * Masters whose reminders stay quiet because a linked copy reminds
-     * instead: in each linked group, only the best-ranked copy that has
-     * reminders at all speaks.
+     * instead: in each linked group, only one copy that has reminders at
+     * all speaks, the one on a shown calendar before a hidden one, then by
+     * order() and the lower id.
      *
      * @param array<int,array> $rowsById masters in the reminder window
      * @param callable(array):bool $hasReminders
-     * @param array<int,array> $calendars id => calendar row (provider, kind)
+     * @param array<int,array> $calendars id => calendar row (provider, kind, visible)
+     * @param array{defaultCalendarId:?int,shows:string} $prefs prefs()
      * @return array<int,true>
      */
-    public function silenced(array $rowsById, callable $hasReminders, array $calendars): array
+    public function silenced(array $rowsById, callable $hasReminders, array $calendars, array $prefs): array
     {
         $linked = $this->linkedFor(array_keys($rowsById));
         if ($linked === []) {
@@ -996,14 +1085,15 @@ final class Duplicates
                 continue;
             }
             $speaker = null;
-            $best = -1;
+            $best = null;
             foreach ($members as $id) {
                 $row = $rowsById[$id];
                 if (!$hasReminders($row)) {
                     continue;
                 }
-                $r = self::rank($row, $calendars[(int) $row['calendar_id']] ?? []);
-                if ($r > $best || ($r === $best && $id < $speaker)) {
+                $cal = $calendars[(int) $row['calendar_id']] ?? [];
+                $r = [(int) ($cal['visible'] ?? 1) === 1 ? 1 : 0, self::order($row, $cal, $prefs), -$id];
+                if ($best === null || $r > $best) {
                     [$best, $speaker] = [$r, $id];
                 }
             }
@@ -1035,9 +1125,48 @@ final class Duplicates
         );
     }
 
+    /**
+     * Linked pairs whose copies have come apart in time, both alive and
+     * neither repeating, for Review to ask about again: together() fails
+     * on the events as they are now, and the copies do not hold the starts
+     * the pair was last linked or decided at (start_a, start_b). So "Same
+     * event" on a pair apart, which stores the starts it was answered at,
+     * is not asked again while they hold them, and asks again if either
+     * moves. A pair stored before those columns has none, and is asked.
+     * The same row shape as possible(). Bounded by the read limit, then by
+     * Review's.
+     */
+    public function apart(int $userId): array
+    {
+        $rows = $this->db->all(
+            "SELECT p.id, p.user_id, p.basis, p.created_at, p.decided_at,
+                    a.id AS a_id, a.title AS a_title, a.start_utc AS a_start, a.all_day AS a_all_day, a.tzid AS a_tzid, a.rrule AS a_rrule, ca.name AS a_cal,
+                    b.id AS b_id, b.title AS b_title, b.start_utc AS b_start, b.all_day AS b_all_day, b.tzid AS b_tzid, b.rrule AS b_rrule, cb.name AS b_cal
+             FROM event_duplicates p
+             JOIN events a ON a.id = p.event_a AND a.deleted_at IS NULL AND a.rrule IS NULL
+             JOIN events b ON b.id = p.event_b AND b.deleted_at IS NULL AND b.rrule IS NULL
+             JOIN calendars ca ON ca.id = a.calendar_id
+             JOIN calendars cb ON cb.id = b.calendar_id
+             WHERE p.user_id = ? AND p.status = 'linked'
+               AND NOT (a.start_utc = b.start_utc AND a.all_day = b.all_day)
+               AND NOT (p.start_a IS NOT NULL AND p.start_b IS NOT NULL AND p.start_a = a.start_utc AND p.start_b = b.start_utc)
+             ORDER BY a.start_utc, p.id
+             LIMIT " . Limits::get('DUPLICATE_LINK_READ_EDGES'),
+            [$userId]
+        );
+        $out = array_values(array_filter($rows, fn(array $pair): bool => !$this->stillTogether($pair)));
+        return array_slice($out, 0, Limits::get('DUPLICATE_OPEN_SUGGESTIONS'));
+    }
+
     // ---- Deciding ------------------------------------------------------------------
 
-    /** The owner's word on a pair: the same event (linked) or not (dismissed). */
+    /**
+     * The owner's word on a pair: the same event (linked) or not
+     * (dismissed). The pair keeps the starts its copies hold as it is
+     * answered (apart()), and its entry keeps the pair as it was before and
+     * after, so Undo puts it back (decisions.md, "The person's word on a
+     * pair of duplicates is undone like any change").
+     */
     public function decide(int $userId, int $pairId, string $status, ?RequestAuthority $authority = null): void
     {
         if (!in_array($status, ['linked', 'dismissed'], true)) {
@@ -1045,24 +1174,39 @@ final class Duplicates
         }
         (new Undo($this->db))->write($userId, function () use ($userId, $pairId, $status, $authority): void {
             $authority?->assertValid($this->db);
-            $pair = $this->db->one(
-                'SELECT p.*, a.title FROM event_duplicates p JOIN events a ON a.id = p.event_a WHERE p.id = ? AND p.user_id = ?',
-                [$pairId, $userId]
-            );
-            if ($pair === null) {
+            $was = $this->db->one('SELECT * FROM event_duplicates WHERE id = ? AND user_id = ?', [$pairId, $userId]);
+            if ($was === null) {
                 throw HttpError::notFound('No such pair');
             }
-            $this->db->update('event_duplicates', ['status' => $status, 'basis' => 'owner', 'decided_at' => Time::nowDb()], 'id = ?', [$pairId]);
+            $copies = [];
+            foreach ($this->db->all('SELECT id, title, start_utc, all_day, tzid, rrule FROM events WHERE id IN (?, ?)', [(int) $was['event_a'], (int) $was['event_b']]) as $e) {
+                $copies[(int) $e['id']] = $e;
+            }
+            $a = $copies[(int) $was['event_a']] ?? null;
+            $b = $copies[(int) $was['event_b']] ?? null;
+            $this->db->update('event_duplicates', [
+                'status' => $status,
+                'basis' => 'owner',
+                'decided_at' => Time::nowDb(),
+                'start_a' => $a['start_utc'] ?? null,
+                'start_b' => $b['start_utc'] ?? null,
+            ], 'id = ?', [$pairId]);
+            $now = $this->db->one('SELECT * FROM event_duplicates WHERE id = ?', [$pairId]);
+            $words = match (true) {
+                $status === 'dismissed' => 'Not the same event: ',
+                $a !== null && $b !== null && self::together($a, $b, Settings::homeTzid($this->db, $userId)) => 'Shown as one event: ',
+                default => 'The same event, shown apart while their times differ: ',
+            };
             // The person's own decision (dedup:owner), told apart from the
             // automatic scan's for undoing their last change (Undo::undoLatest).
             ActivityContext::with('dedup:owner', fn() => (new Undo($this->db))->record(
                 $userId,
                 'event',
-                (int) $pair['event_a'],
+                (int) $was['event_a'],
                 'update',
-                null,
-                null,
-                ($status === 'linked' ? 'Shown as one event: ' : 'Not the same event: ') . "'" . (string) $pair['title'] . "'"
+                ['event_duplicates' => [$was]],
+                ['event_duplicates' => [$now]],
+                $words . "'" . (string) ($a['title'] ?? '') . "'"
             ));
         });
     }

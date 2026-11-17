@@ -6,7 +6,7 @@
 import { PHONE_QUERY } from '../lib/breakpoints.js';
 import { html, useState, useEffect, useMemo } from '../../vendor/index.js';
 import { useStore, toast, shallowEq, set } from './store.js';
-import { api, logout, loadSystemHealth, loadCalendars, loadReviewCount, loadUpdates } from './api.js';
+import { api, logout, loadSystemHealth, loadCalendars, loadReviewCount, loadUpdates, refreshWindow } from './api.js';
 import { fmtSince } from '../lib/since.js';
 import { adoptSettings } from './settings.js';
 import { saveSetting, defaultTargetCalendarId } from './actions.js';
@@ -1002,6 +1002,13 @@ export function SettingsPage() {
           onChange=${(e) => save('defaultCalendarId')(Number(e.target.value))}
         >
           ${calendars.filter((c) => c.kind === 'local').map((c) => html`<option key=${c.id} value=${String(c.id)}>${c.name}</option>`)}
+        </select>
+      <//>
+      <${Row} label="When the same event is on two calendars, show the one on" hint="The event shows once, from the copy on your default calendar if it has one; otherwise from this choice. Its details say where else it is.">
+        <select aria-label="When the same event is on two calendars, show the one on" value=${settings.duplicateShows || 'own'}
+          onChange=${async (e) => { if (await save('duplicateShows')(e.target.value)) refreshWindow(); }}>
+          <option value="own">My calendars here</option>
+          <option value="google">Google Calendar</option>
         </select>
       <//>
       <${HomeTimezoneRow} tz=${settings.tz} onChange=${save('tz')} />

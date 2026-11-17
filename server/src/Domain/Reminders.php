@@ -497,11 +497,12 @@ final class Reminders
         $winEnd = $now->add(new \DateInterval(self::SCAN_LOOKAHEAD));
 
         $calendars = [];
-        foreach ($this->db->all('SELECT id, kind, provider, role, settings_json, created_at FROM calendars WHERE user_id = ?', [$userId]) as $cal) {
+        foreach ($this->db->all('SELECT id, kind, provider, role, visible, settings_json, created_at FROM calendars WHERE user_id = ?', [$userId]) as $cal) {
             $calendars[(int) $cal['id']] = [
                 'createdAt' => !empty($cal['created_at']) ? Time::fromDb((string) $cal['created_at']) : null,
                 'kind' => (string) $cal['kind'],
                 'provider' => (string) ($cal['provider'] ?? 'ics'),
+                'visible' => (int) ($cal['visible'] ?? 1),
                 'role' => (string) ($cal['role'] ?? 'mine'),
                 'defaults' => self::calendarDefaults($cal['settings_json'] ?? null),
             ];
@@ -597,7 +598,8 @@ final class Reminders
         }
 
         // The same event on two calendars (#9) reminds once: from the copy
-        // that would be shown, among those that have reminders at all.
+        // that would be shown, among those that have reminders at all; a
+        // copy moved apart from its twin is no longer linked, and reminds.
         $byId = [];
         foreach ($masters as $m) {
             $byId[(int) $m['id']] = $m;
@@ -609,7 +611,8 @@ final class Reminders
                 [$entries] = self::effective(self::decode($row['reminders_json'] ?? null), $cal['defaults'], $globalTimed, $globalAllDay, (int) $row['all_day'] === 1, $cal['role']);
                 return $entries !== [];
             },
-            $calendars
+            $calendars,
+            Duplicates::prefs($this->db, $userId)
         );
 
         $due = [];

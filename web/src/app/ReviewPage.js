@@ -10,7 +10,8 @@
 //   model_limit    prompt-filter model work reached a rolling capacity limit.
 //   rsvp           an invitation you have not answered.
 //   proposal       a plan one of your plugins suggests.
-//   duplicate      two events that might be the same event.
+//   duplicate      two events that might be the same event, or a linked pair
+//                  whose copies moved apart in time.
 //   subscription   a feed whose automatic updates need your decision.
 //   plugin         a plugin turned off because the API key that enabled it was revoked.
 //   google_read_only, google_not_shown  a Google calendar Google now lets this account only view,
@@ -120,7 +121,11 @@ function ReviewCard({ item, onChanged }) {
         const out = rsvpOutcome(res || {}, d.via);
         toast(out.text, { error: !!out.error });
       } else if (item.kind === 'duplicate') {
-        toast(action.name === 'linked' ? 'Shown as one event from now on' : 'Kept as separate events');
+        // Undo puts the pair back as it was (its own entry, never the latest).
+        // "Same event" on copies now apart keeps them linked, and both still show while their times differ.
+        toast(action.name !== 'linked' ? 'Kept as separate events'
+          : d.moved ? 'Kept as the same event. Both show while their times differ.' : 'Shown as one event from now on',
+        { undo: entriesOf(res) });
       } else if (item.kind === 'subscription' && action.name === 'dismiss') {
         // Acknowledged, not decided: the feed stays paused, and its notice comes back if that changes.
         toast('Notice dismissed. The feed stays paused; its saved events stay visible.');
@@ -215,8 +220,12 @@ function ReviewCard({ item, onChanged }) {
       <span class="bc-review-when">${whenLine(d)}</span>
       ${d.location && html`<span class="bc-review-place" title=${d.location}>${d.location}</span>`}
     </div>`}
-    ${item.kind === 'duplicate' && html`<div class="bc-review-where">
+    ${item.kind === 'duplicate' && !d.moved && html`<div class="bc-review-where">
       <span class="bc-review-when">${d.a.start === d.b.start ? fmtWhen(d.a.start) : fmtWhen(d.a.start) + ' and ' + fmtWhen(d.b.start)}</span>
+    </div>`}
+    ${/* Copies that moved apart: each copy's calendar and when it is now. */ ''}
+    ${item.kind === 'duplicate' && d.moved && html`<div class="bc-review-where">
+      <span class="bc-review-when">${'On ' + d.a.calendar + ', ' + fmtWhen(d.a.start) + '; on ' + d.b.calendar + ', ' + fmtWhen(d.b.start)}</span>
     </div>`}
     <div class="bc-review-body">
       <span class="bc-review-summary">${item.summary}${(item.kind === 'invite_change' || item.kind === 'invite_new') && d.from ? html` <span class="bc-review-sender" title="The address this email came from. Email senders are not verified.">Sent from ${d.from}</span>` : ''}${item.kind === 'invite_new' && READ_BY[d.tier] ? html` <span class="bc-review-reader" title=${READ_BY[d.tier][1]}>${READ_BY[d.tier][0]}</span>` : ''}${item.kind === 'invite_change' ? html` <span class="bc-review-sender" title="The organizer's calendar numbers each version of an invitation, raising it when the time, place or details change. A version older than the one on your calendar is not applied.">${d.method === 'CANCEL' ? 'Cancellation' : 'Updated invitation'} (v${(d.sequence || 0) + 1})</span>` : ''}</span>

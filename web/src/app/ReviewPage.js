@@ -206,11 +206,18 @@ function ReviewCard({ item, onChanged }) {
       ${open
         ? html`<button type="button" class="bc-link-btn bc-review-title" title=${openOptions ? 'Open calendar options' : 'Open this event'} data-opens-event=${item.link ? '' : undefined} onClick=${open}>${item.title}</button>`
         : html`<span class="bc-review-title">${item.title}</span>`}
-      ${(item.kind === 'rsvp' || item.kind === 'invite_new') && html`<span class="bc-review-when">${whenLine(d)}${d.location ? ' · ' + d.location : ''}</span>`}
-      ${item.kind === 'duplicate' && html`<span class="bc-review-when">${d.a.start === d.b.start ? fmtWhen(d.a.start) : fmtWhen(d.a.start) + ' and ' + fmtWhen(d.b.start)}</span>`}
       <span class="bc-review-age" title=${item.createdAt ? new Date(item.createdAt).toLocaleString() : ''}>${item.createdAt ? fmtSince(item.createdAt) : ''}</span>
       ${item.status !== 'open' && html`<span class="bc-badge">${item.status}</span>`}
     </div>
+    ${/* The title has the top line to itself. When and where share the line
+         under it: the time is always whole, the location gives way. */ ''}
+    ${(item.kind === 'rsvp' || item.kind === 'invite_new') && html`<div class="bc-review-where">
+      <span class="bc-review-when">${whenLine(d)}</span>
+      ${d.location && html`<span class="bc-review-place" title=${d.location}>${d.location}</span>`}
+    </div>`}
+    ${item.kind === 'duplicate' && html`<div class="bc-review-where">
+      <span class="bc-review-when">${d.a.start === d.b.start ? fmtWhen(d.a.start) : fmtWhen(d.a.start) + ' and ' + fmtWhen(d.b.start)}</span>
+    </div>`}
     <div class="bc-review-body">
       <span class="bc-review-summary">${item.summary}${(item.kind === 'invite_change' || item.kind === 'invite_new') && d.from ? html` <span class="bc-review-sender" title="The address this email came from. Email senders are not verified.">Sent from ${d.from}</span>` : ''}${item.kind === 'invite_new' && READ_BY[d.tier] ? html` <span class="bc-review-reader" title=${READ_BY[d.tier][1]}>${READ_BY[d.tier][0]}</span>` : ''}${item.kind === 'invite_change' ? html` <span class="bc-review-sender" title="The organizer's calendar numbers each version of an invitation, raising it when the time, place or details change. A version older than the one on your calendar is not applied.">${d.method === 'CANCEL' ? 'Cancellation' : 'Updated invitation'} (v${(d.sequence || 0) + 1})</span>` : ''}</span>
       ${(item.actions.length > 0 || openOptions || openSystem) && html`<span class="bc-review-actions">${item.actions.map((a, i) => html`<button

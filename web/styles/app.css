@@ -3682,7 +3682,18 @@ body.bc-rescheduling { user-select: none; }
 .bc-review-kind { flex: none; align-self: center; display: inline-flex; color: var(--fg-muted); }
 .bc-review-title { font-weight: 700; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.bc-review-title { color: var(--fg); padding: 0; }
-.bc-review-when { font-size: 12.5px; color: var(--fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Under the title, in line with it (the kind icon is 13px and the gap 8px). The
+   time is never cut short; the location takes what is left and is cut if long. */
+.bc-review-where { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-top: 2px; padding-left: 21px; font-size: 12.5px; color: var(--fg-muted); }
+.bc-review-when { flex: 0 1 auto; }
+.bc-review-place { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-review-place::before { content: '· '; }
+/* On a phone a long title wraps to a second line before it is cut. */
+@media (max-width: 640px), (pointer: coarse) {
+  .bc-review-head { align-items: flex-start; }
+  .bc-review-kind { align-self: flex-start; margin-top: 3px; }
+  .bc-review-title { white-space: normal; text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
 .bc-review-age { margin-left: auto; flex: none; font-size: 11.5px; color: var(--fg-muted); }
 .bc-review-body { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .bc-review-summary { flex: 1 1 260px; min-width: 0; font-size: 12.5px; color: var(--fg-muted); }

@@ -943,7 +943,7 @@ export function MonthGrid({
   // in the row holding the 1st, down the left of the 1st, and under the old
   // month's days in that row (a straight line when the 1st starts the row).
   // Three pieces, overlapping at the corners so they join; each sits on the
-  // cell borders. The line stays out of the gutter: the month label there
+  // days' top edges, at their width (--week-line-w). The line stays out of the gutter: the month label there
   // marks the month, and the line marks exactly where the days change.
   const colX = (c) => `(var(--bc-gutter-w) + (100% - var(--bc-gutter-w)) * ${c} / ${columns})`;
   const rules = monthStarts.flatMap(({ weekIndex, year, month, col }) => {
@@ -955,7 +955,7 @@ export function MonthGrid({
     }
     return [
       html`<div key=${key + 't'} class="bc-month-rule" style=${`top:${top}px;left:calc(${colX(col)} - 1px);right:0`}></div>`,
-      html`<div key=${key + 'v'} class="bc-month-rule" style=${`top:${top}px;height:${h + 2}px;width:2px;left:calc(${colX(col)} - 1px)`}></div>`,
+      html`<div key=${key + 'v'} class="bc-month-rule" style=${`top:${top}px;height:calc(${h}px + var(--week-line-w));width:var(--week-line-w);left:calc(${colX(col)} - 1px)`}></div>`,
       html`<div key=${key + 'b'} class="bc-month-rule" style=${`top:${top + h}px;left:var(--bc-gutter-w);width:calc(${colX(col)} - var(--bc-gutter-w) + 1px)`}></div>`,
     ];
   });

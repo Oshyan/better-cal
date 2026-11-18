@@ -6,6 +6,9 @@ Security fixes are tracked privately as GitHub security advisories until they sh
 
 ## Unreleased
 
+**Month view**
+- **Weeks are easier to tell apart.** The line above each week is heavier than the lines between days. A month's start and a holiday color that same line.
+
 **The same event on two calendars**
 - **Your default calendar's copy is the one shown.** After it, a new setting decides: Settings, "When the same event is on two calendars, show the one on", My calendars here (the default) or Google Calendar.
 - **A copy moved to another day shows on that day,** and reminds. Review asks: "Shown as one event until one copy moved. Still the same event?"

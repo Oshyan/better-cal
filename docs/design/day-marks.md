@@ -11,7 +11,8 @@ The mockup is [day-marks.html](day-marks.html) (open it in a browser to change i
 So a new mark doesn't collide with an existing one:
 
 - **Today:** the date in a filled accent pill.
-- **A holiday:** a 3-pixel stripe along the top of the day's header, in the holiday calendar's color (option A), plus a flag where the name doesn't fit.
+- **A holiday:** a 3-pixel stripe along the top of the day's header, in the holiday calendar's color (option A), plus a flag where the name doesn't fit. In the month view the stripe is the day's own top edge: the line between weeks, in the holiday's color for that day.
+- **A week (month view):** the top edge of every day, 3 pixels in the stronger border gray, heavier than the 1-pixel lines between days. Where a month starts the same edge is the accent color.
 - **A month's first day:** its date in the accent color; in the week views, a 2-pixel rule down the left edge of the column.
 - **A weekend:** a faint background tint.
 - **A drop target while dragging:** an accent background across the whole day.

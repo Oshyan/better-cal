@@ -282,7 +282,8 @@ for (const file of files) {
   // with the theme, a dark glass pill over map tiles, and shadows whose
   // black reads on either ground. Matched as selector plus declaration.
   const KEPT = new Set([
-    '.bc-cell.is-holiday .bc-cell-head, .bc-tg-vday-head.is-holiday { box-shadow: inset 0 3px 0 var(--bc-holiday, #4f9d69) }',
+    '.bc-cell.is-holiday::before { background: var(--bc-holiday, #4f9d69) }',
+    '.bc-tg-vday-head.is-holiday { box-shadow: inset 0 var(--week-line-w) 0 var(--bc-holiday, #4f9d69) }',
     '.bc-tg-head-day.is-holiday { background-image: linear-gradient(var(--bc-holiday, #4f9d69), var(--bc-holiday, #4f9d69)) }',
     '.bc-map-cover span { background: rgba(20, 26, 40, 0.55) }',
     '.bc-map-cover span { color: #fff }',

@@ -11,6 +11,9 @@
   --fg: #1e2430;
   --fg-muted: #6b7280;
   --border: #e2e5ea;
+  /* The top edge of a day in the month view: grey between weeks, the accent
+     where a month starts, a holiday's colour on a holiday. One width. */
+  --week-line-w: 3px;
   --border-strong: #c9cdd4;
   --accent: #5b7fd4;
   --accent-fg: #ffffff;
@@ -710,18 +713,31 @@ html.bc-resizing-sidebar, html.bc-resizing-sidebar * { cursor: col-resize !impor
 .bc-week { position: absolute; left: 0; right: 0; display: flex; }
 .bc-week-gutter {
   width: var(--bc-gutter-w, 44px); flex: none;
-  border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border);
   background: var(--bg-inset);
   position: relative;
 }
 .bc-week-days { flex: 1; display: grid; grid-template-columns: repeat(var(--bc-cols, 7), 1fr); position: relative; min-width: 0; }
 .bc-cell {
-  border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   position: relative; overflow: hidden;
   background: var(--bg);
   container: bc-cell / inline-size;
 }
+/* The line between weeks is the top edge of every day, heavier than the
+   line between days, so a week reads as a row before anything in it does:
+   trips and away times draw thin dashed edges just under it. It is one line
+   in three colours: grey here, the accent where a month starts
+   (.bc-month-rule, laid over it), a holiday's colour on a holiday. Drawn
+   over the cell, never as a border, so a row's height does not change. */
+.bc-cell::before, .bc-week-gutter::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--week-line-w);
+  background: var(--border-strong); pointer-events: none;
+}
+/* A holiday in a month's first week keeps its colour: its day sits over the
+   month line, under the bars and bands that follow it. */
+.bc-cell.is-holiday { z-index: 2; }
+.bc-cell.is-holiday::before { background: var(--bc-holiday, #4f9d69); }
 .bc-cell:last-child { border-right: none; }
 /* 3-day ribbon: weekends carry a subtle tint for orientation (there is no
    weekday header row in that mode). Today and drop tints still win. */
@@ -780,7 +796,7 @@ html.bc-resizing-sidebar, html.bc-resizing-sidebar * { cursor: col-resize !impor
    all in the day area). Above the day cells, below multi-day bars and
    bands, so a trip crossing into a new month isn't cut by it. */
 .bc-month-rule {
-  position: absolute; height: 2px;
+  position: absolute; height: var(--week-line-w);
   background: color-mix(in srgb, var(--accent) 60%, var(--border-strong));
   z-index: 1; pointer-events: none;
 }
@@ -920,13 +936,13 @@ div.bc-duration-exact { display: flex; align-items: center; gap: 10px; flex-wrap
 .bc-ctx-more:hover { background: var(--bg-inset); color: var(--fg); }
 .bc-cell-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 2px; height: 24px; padding-right: 2px; overflow: hidden; pointer-events: none; }
 /* A holiday draws a stripe along the top of the day's header in its
-   calendar's colour, in every view, so a phone that can't fit the holiday's
+   calendar's colour, in every view (in the month view it is the day's top
+   edge, .bc-cell.is-holiday::before), so a phone that can't fit the holiday's
    name still shows there is one. A stripe rather than a tint: it never sits
    behind text or coloured chips (the options weighed are in
    docs/design/day-marks.md). The fallback green is a calendar palette
    colour (lib/color.js), kept in both themes as a calendar's own is. */
-.bc-cell.is-holiday .bc-cell-head,
-.bc-tg-vday-head.is-holiday { box-shadow: inset 0 3px 0 var(--bc-holiday, #4f9d69); }
+.bc-tg-vday-head.is-holiday { box-shadow: inset 0 var(--week-line-w) 0 var(--bc-holiday, #4f9d69); }
 /* Touch: the header's tokens and flag reach the header's full height, so a
    fingertip on a weather token opens it instead of starting a new event. */
 @media (pointer: coarse) {

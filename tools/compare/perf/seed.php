@@ -2,7 +2,7 @@
 // Seeds one checkout's database for bench.php, through that checkout's own
 // domain code, so each version stores the same invented calendar its own way.
 //
-//   php seed.php <run-copy server dir> <fixture.json out> <small|full>
+//   php seed.php <run-copy server dir> <fixture.json out> <small|full|large>
 //
 // The database is the one BETTERCAL_DB_DSN names (empty; migrated here with
 // the checkout's own migrations). Everything is drawn from a fixed seed: the
@@ -235,6 +235,43 @@ foreach ($specs as $s) {
         }
         $events->patch($userId, $id, $patch);
         $made['edited']++;
+    }
+}
+
+// The large size adds a history on top of the full set: series that ended
+// years ago and about 30,000 single past events, on a calendar of their own.
+// What grows with history (the window's choice of rows, the expansion of
+// every series ever made) shows nothing at a few hundred rows. Drawn from a
+// generator of its own, after everything else, so the full set's draws and
+// the days the benchmark edits are the same at every size.
+$made['history'] = ['series' => 0, 'single' => 0];
+if ($size === 'large') {
+    $historyCalendarId = $db->insert('calendars', ['user_id' => $userId, 'name' => 'History sample', 'color' => '#8d99ae', 'kind' => 'local']);
+    $h = new Random\Randomizer(new Random\Engine\Mt19937(20261119));
+    $hPick = static fn(array $a) => $a[$h->getInt(0, count($a) - 1)];
+    for ($i = 1; $i <= 300; $i++) {
+        $tz = $hPick($zones);
+        $first = new DateTimeImmutable(sprintf('%04d-%02d-%02d %02d:%02d', $h->getInt(2012, 2023), $h->getInt(1, 12), $h->getInt(1, 28), $h->getInt(7, 20), $hPick([0, 30])), new DateTimeZone($tz));
+        $until = $first->modify('+' . $h->getInt(2, 24) . ' months');
+        $rule = $hPick(['FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=DAILY', 'FREQ=MONTHLY'])
+            . ($h->getInt(1, 4) === 1 ? ';COUNT=' . $h->getInt(5, 60) : ';UNTIL=' . $until->setTimezone($utc)->format('Ymd\THis\Z'));
+        $events->create($userId, ['calendarId' => $historyCalendarId, 'title' => "Sample ended series $i", 'rrule' => $rule, 'allDay' => false,
+            'start' => $first->format(DATE_ATOM), 'end' => $first->modify('+' . $hPick([30, 60, 90]) . ' minutes')->format(DATE_ATOM), 'tzid' => $tz]);
+        $made['history']['series']++;
+    }
+    $from = (new DateTimeImmutable('2012-01-01', $utc))->getTimestamp();
+    $to = (new DateTimeImmutable('2026-10-31', $utc))->getTimestamp();
+    for ($i = 1; $i <= 30000; $i++) {
+        $tz = $hPick($zones);
+        $at = (new DateTimeImmutable('@' . (intdiv($h->getInt($from, $to), 900) * 900)))->setTimezone(new DateTimeZone($tz));
+        if ($h->getInt(1, 10) === 1) {
+            $events->create($userId, ['calendarId' => $historyCalendarId, 'title' => "Sample past day $i", 'allDay' => true,
+                'start' => $at->format('Y-m-d'), 'end' => $at->modify('+1 day')->format('Y-m-d'), 'tzid' => 'UTC']);
+        } else {
+            $events->create($userId, ['calendarId' => $historyCalendarId, 'title' => "Sample past event $i", 'allDay' => false,
+                'start' => $at->format(DATE_ATOM), 'end' => $at->modify('+' . $hPick([30, 60, 90, 120]) . ' minutes')->format(DATE_ATOM), 'tzid' => $tz]);
+        }
+        $made['history']['single']++;
     }
 }
 

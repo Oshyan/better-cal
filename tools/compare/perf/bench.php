@@ -3,7 +3,7 @@
 // time, for the comparison of 1.5.1 with 1.3.0 and 1.4.0 (issue #203).
 //
 //   php tools/compare/perf/bench.php --checkout DIR --label v151 [--work DIR]
-//       [--db 127.0.0.1:33308] [--size small|full] [--reps 5] [--warmup 1]
+//       [--db 127.0.0.1:33308] [--size small|full|large] [--reps 5] [--warmup 1]
 //       [--count] [--only read.week,edit.large.drag,...] [--out FILE] [--keep-db] [--no-opcache] [--idle]
 //
 // --idle says the run had the machine and database to itself; report.php
@@ -46,6 +46,9 @@
 // report.php puts several such files side by side.
 
 declare(strict_types=1);
+
+// The undo check reads every stored event before and after: a few hundred MB at the large size.
+ini_set('memory_limit', '2G');
 
 if (PHP_SAPI !== 'cli') {
     exit(1);

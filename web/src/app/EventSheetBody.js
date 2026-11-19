@@ -25,6 +25,7 @@ import { stripToText, hasHtml, sanitizeHtml } from '../lib/richtext.js';
 import { gmapsUrl, locationKind } from '../lib/maps.js';
 import { meetingLinkInText, safeWebUrl } from '../lib/urls.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
+import { copiesOf, copyId } from '../ui/duplicates.js';
 import { askConfirm } from './ConfirmDialog.js';
 
 // Video meetings: the link is a Join button, not an address. The providers
@@ -64,36 +65,14 @@ function senderSite(addr) {
 // and quiet: the line informs, its actions are words, never a bare icon.
 function AlsoOn({ occ }) {
   const [busy, setBusy] = useState(false);
-  // The whole group, not only direct links: A and C may each be linked to B.
-  const seen = new Map([[occ.eventId, null]]);
-  const groupId = occ.dupes.find((d) => d.groupId != null)?.groupId;
-  if (groupId != null) {
-    // Sparse groups share a stable component id even when their hub is not
-    // in the current window. Pull visible spokes into the detail list too.
-    for (const x of state.occ.values()) {
-      if (x.eventId === occ.eventId || !x.dupes?.some((d) => d.groupId === groupId)) continue;
-      const direct = occ.dupes.find((d) => d.eventId === x.eventId);
-      const unlink = direct || x.dupes.find((d) => d.groupId === groupId);
-      if (unlink) seen.set(x.eventId, { ...unlink, eventId: x.eventId, calendarId: x.calendarId });
-    }
-  }
-  const queue = [...occ.dupes];
-  while (queue.length) {
-    const d = queue.shift();
-    if (seen.has(d.eventId)) continue;
-    seen.set(d.eventId, d);
-    for (const x of state.occ.values()) {
-      if (x.eventId === d.eventId && x.dupes) queue.push(...x.dupes);
-    }
-  }
-  const copies = [...seen.values()].filter(Boolean)
+  const copies = copiesOf(occ, state.occ.values())
     .map((d) => ({ ...d, cal: state.calendars.find((c) => c.id === d.calendarId) }))
     .filter((d) => d.cal);
   if (!copies.length) return null;
   const at = startMs(occ);
   const copyOcc = (d) => {
     for (const x of state.occ.values()) {
-      if (x.eventId === d.eventId && (!occ.recurring || startMs(x) === at)) return x;
+      if (copyId(x) === d.eventId && (!occ.recurring || startMs(x) === at)) return x;
     }
     return null;
   };

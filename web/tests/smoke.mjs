@@ -34,7 +34,7 @@ import { mapMosaic, stadiaStyle, mapTilerStyle, isPendingLocation, locationKind,
 import { safeWebUrl, meetingLinkInText } from '../src/lib/urls.js';
 import { placeAnswer } from '../src/lib/placeanswer.js';
 import { baseTitle, groupOccurrences, itemMatchesFilter, isGroupId } from '../src/ui/grouping.js';
-import { collapseDuplicates } from '../src/ui/duplicates.js';
+import { collapseDuplicates, copiesOf } from '../src/ui/duplicates.js';
 import { dayStepList, hidesCancelled } from '../src/ui/daysteps.js';
 import { sortByMatch } from '../src/lib/rank.js';
 import { zoneIndex, filterZones, parseOffset } from '../src/lib/zonesearch.js';
@@ -575,6 +575,21 @@ const weekly = (cal, eventId, day, dupOrder) => mkOcc(cal, 'Sample class', day, 
 eq('duplicates: repeating copies collapse at each shared instant, not across days',
   collapseDuplicates([weekly(1, 201, '2026-06-18', 40), weekly(2, 202, '2026-06-18', 30), weekly(2, 202, '2026-06-19', 30)], shownBoth).map((o) => o.eventId + '@' + o.start.slice(0, 10)),
   ['201@2026-06-18', '202@2026-06-19']);
+// An edited day of a repeating event has a row id of its own; it is a day of
+// its copy, never another copy. Two copies, three edited days: one other copy.
+{
+  const edited = (cal, rowId, seriesId, day) => ({ ...weekly(cal, seriesId, day, 30), eventId: rowId, seriesId });
+  const loaded = [
+    weekly(1, 201, '2026-06-18', 40), edited(1, 301, 201, '2026-06-24'), edited(1, 302, 201, '2026-07-01'),
+    weekly(2, 202, '2026-06-18', 30), edited(2, 303, 202, '2026-06-24'),
+  ];
+  eq('duplicates: Also on names each other copy once, edited days included',
+    copiesOf(loaded[1], loaded).map((d) => d.eventId + ' on ' + d.calendarId), ['202 on 2']);
+  eq('duplicates: Also on from an ordinary day of the same event says the same',
+    copiesOf(loaded[0], loaded).map((d) => d.eventId + ' on ' + d.calendarId), ['202 on 2']);
+  eq('duplicates: an edited day and its copy\'s edited day collapse to the better copy',
+    collapseDuplicates([loaded[1], loaded[4]], shownBoth).map((o) => o.eventId), [301]);
+}
 
 // The day's step list (#27) matches what the views draw.
 {

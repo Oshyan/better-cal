@@ -2389,14 +2389,7 @@ final class Events
         }
 
         $isRecurringMaster = !empty($event['rrule']) && empty($event['recurrence_parent_id']);
-        $scope = isset($in['scope']) ? (string) $in['scope'] : null;
-        if ($isRecurringMaster) {
-            if ($scope === null || !in_array($scope, self::SCOPES, true)) {
-                throw HttpError::badRequest('scope (this|following|all) is required for recurring events');
-            }
-        } else {
-            $scope = 'all';
-        }
+        $scope = $isRecurringMaster ? self::requireScope(isset($in['scope']) ? (string) $in['scope'] : null) : 'all';
 
         if ($isRecurringMaster && $scope === 'following') {
             self::refuseUnreadableSplit($event);
@@ -2867,6 +2860,21 @@ final class Events
         $this->throwDeferred();
     }
 
+    /**
+     * The scope of a change to a repeating event as a whole: the request
+     * names it, for an edit and for a delete alike. It is never assumed:
+     * "all" is every event of the series, and a request that left it out
+     * may have meant one day. (An answer and a copy keep their documented
+     * defaults; neither removes anything.)
+     */
+    private static function requireScope(?string $scope): string
+    {
+        if ($scope === null || !in_array($scope, self::SCOPES, true)) {
+            throw HttpError::badRequest('scope (this|following|all) is required for recurring events');
+        }
+        return $scope;
+    }
+
     private function deleteEventLocked(int $userId, int $id, ?string $scope, ?string $instanceStart, ?RequestAuthority $authority = null, ?array $plan = null): void
     {
         $row = $this->get($userId, $id);
@@ -2892,14 +2900,7 @@ final class Events
         }
 
         $isRecurring = !empty($event['rrule']);
-        if ($isRecurring) {
-            $scope ??= 'all';
-            if (!in_array($scope, self::SCOPES, true)) {
-                throw HttpError::badRequest('scope must be this|following|all');
-            }
-        } else {
-            $scope = 'all';
-        }
+        $scope = $isRecurring ? self::requireScope($scope) : 'all';
         if ($isRecurring && $scope === 'following') {
             self::refuseUnreadableSplit($event);
         }

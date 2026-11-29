@@ -353,7 +353,7 @@ const TOOLS = [
   },
   {
     name: 'delete_event',
-    description: 'Delete an event by numeric eventId. For recurring events pass scope (and instanceStart for scope "this"/"following").',
+    description: 'Delete an event by numeric eventId. A recurring event needs scope: "this" or "following" with instanceStart, or "all" for every occurrence. Sent without a scope, a recurring event is refused and nothing is deleted. An event that does not repeat needs none.',
     inputSchema: {
       type: 'object',
       properties: {

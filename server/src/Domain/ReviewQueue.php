@@ -1155,7 +1155,8 @@ final class ReviewQueue
         // leaving it struck through.
         $removed = false;
         if ($method === 'CANCEL' && (new Settings($this->db))->forUser($userId)['removeAcceptedCancellations'] === true) {
-            $this->events->deleteEvent($userId, $eventId, null, null, $authority);
+            // A cancelled repeating invitation is removed whole, said as every delete of one says it.
+            $this->events->deleteEvent($userId, $eventId, !empty($event['rrule']) && empty($event['recurrence_parent_id']) ? 'all' : null, null, $authority);
             $removed = true;
         }
         $this->reconcilePending($userId, $eventId, (string) $row['source_key'], $event);

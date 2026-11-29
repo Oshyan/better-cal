@@ -2343,7 +2343,7 @@ $rdb->run('CREATE TABLE mail_admissions (id INTEGER PRIMARY KEY, user_id INTEGER
     checkEq('cancelled day of a dismissed series: skipped, saying the series was dismissed', ['skipped', null, 'the repeating event was dismissed in Review'],
         $applyA->invoke($mailA, 1, 'CANCEL', ['uid' => 'dismissed-series-uid'] + $earlyCancelOcc, 'UTC', ['messageId' => 'dismissed-cancel@example.test'] + $earlyMsg));
     $deletedSeriesId = (int) $queueA->accept(1, $queueA->holdNewInvitation(1, 'deleted-series-uid', $earlySeries, ['sequence' => 1] + $earlyInvite, 'organizer@example.test'))['eventId'];
-    $eventsA->deleteEvent(1, $deletedSeriesId, null, null);
+    $eventsA->deleteEvent(1, $deletedSeriesId, 'all', null);
     checkEq('cancelled day of a deleted series: skipped, saying the series was deleted', ['skipped', null, 'the repeating event was deleted from the calendar'],
         $applyA->invoke($mailA, 1, 'CANCEL', ['uid' => 'deleted-series-uid'] + $earlyCancelOcc, 'UTC', ['messageId' => 'deleted-cancel@example.test'] + $earlyMsg));
     $queueA->holdNewInvitation(1, 'dismissed-series-uid', ['title' => 'Planning call (new agenda)'] + $earlySeries, ['sequence' => 2] + $earlyInvite, 'organizer@example.test');

@@ -71,14 +71,11 @@ const DEBOUNCE_MS = 300;
 // everywhere (panel, hover card, agenda, exports, Google, phone calendars):
 // the place and its address, "Example Theatre, 12 Grand Avenue, Example City,
 // Example State", so a picked town reads as more than its bare name. The
-// country only for a far place, where it's worth saying. Older servers send
-// no fill: "Name, City".
+// country only for a far place, where it's worth saying. Every candidate
+// carries its fill (PlaceSearch::row, the one shape every provider returns).
 export function pickFillText(candidate) {
   if (!candidate) return '';
-  if (candidate.fill) return candidate.far && candidate.display ? candidate.display : candidate.fill;
-  const name = candidate.name || '';
-  const city = candidate.city || '';
-  return city && city !== name ? name + ', ' + city : name;
+  return candidate.far && candidate.display ? candidate.display : candidate.fill || '';
 }
 
 // Region tag for far results: the tail of the address (country, or

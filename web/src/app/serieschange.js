@@ -27,16 +27,6 @@ let dialogs = 0;  // each dialog's id, so an answer for a closed one is dropped
 
 const NO_UNDO = "Can't be undone";
 
-/**
- * Whether the server works out series plans (/config `seriesPlans: true`).
- * Every `preview: true` request waits for it: a server without it would
- * take the preview for the change itself. Without it, every path is the
- * one from before 1.5.0.
- */
-export function seriesPlans() {
-  return !!(state.config && state.config.seriesPlans === true);
-}
-
 // The plan an error answer carries, wherever the envelope puts it.
 export function planOfError(e) {
   const d = e && e.data;
@@ -83,7 +73,7 @@ function send(sc, extra) {
  * offered, shown under the switch.
  */
 export function openSeriesChange({ kind, occ, body, pending = null, apply = null, rescope = null, onDone = null, fields = [], quiet = false, scope = 'all', route = null, done = null, scopes = null, why = null }) {
-  if (!occ || !seriesPlans()) return null;
+  if (!occ) return null;
   const id = ++dialogs;
   const before = pending ? patchOccurrence(occ.instanceId, { start: pending.start, end: pending.end, seriesPending: true }) : null;
   set({

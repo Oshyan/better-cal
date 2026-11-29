@@ -40,7 +40,7 @@ import { newUnwritableTags, TAG_NAME_HINT } from '../lib/markersuggest.js';
 import { parseClockText, resolveClock, minsToHHMM, hhmmToMins, durationLabel } from '../lib/whenparse.js';
 import { editedWords, timeChange } from '../lib/changeline.js';
 import { changedFields, fieldLines, sameOpening, editorBase, newShowAsOf } from '../lib/editfields.js';
-import { openSeriesChange, cancelSeriesChange, seriesPlans } from './serieschange.js';
+import { openSeriesChange, cancelSeriesChange } from './serieschange.js';
 import { SeriesDialog } from './SeriesDialog.js';
 import { creationLine } from '../lib/seriesplan.js';
 import { seriesScopes } from './scopes.js';
@@ -779,7 +779,7 @@ export function EditorDrawer() {
   const [repeatLine, setRepeatLine] = useState(null);
   const repeatReq = useRef(0);
   let repeatAsk = '';
-  if (editor && form && seriesPlans() && (form.rrule.custom || form.rrule.freq !== 'none')) {
+  if (editor && form && (form.rrule.custom || form.rrule.freq !== 'none')) {
     const base = baseOf(editor, openedForm()).form;
     const touched = !base || JSON.stringify(form.rrule) !== JSON.stringify(base.rrule);
     const [fs, fe] = formInstants(form);
@@ -978,7 +978,7 @@ export function EditorDrawer() {
       // All events, or this and following, in a series: the plan first, in
       // the dialog over the footer (SeriesDialog.js), unless it says the
       // change is direct (a split never is: it ends the series before it).
-      if (occ.recurring && (scope === 'all' || scope === 'following') && seriesPlans()) {
+      if (occ.recurring && (scope === 'all' || scope === 'following')) {
         openSeriesChange({
           kind: 'editor', occ, body: fields, quiet: true, scope,
           fields: fieldLines(fields, save.was, {
@@ -1118,7 +1118,7 @@ export function EditorDrawer() {
   // with a way to give it back (Use series value: this day only, one Undo).
   // Its form would be stale after, so the editor closes; with changes
   // typed here, those come first.
-  const own = occ && occ.isException && Array.isArray(occ.ownFields) && seriesPlans() ? occ.ownFields : [];
+  const own = occ && occ.isException && Array.isArray(occ.ownFields) ? occ.ownFields : [];
   const giveBack = async (names) => {
     if (state.editorDirty) { toast('Save or discard the changes here first'); return; }
     if (await useSeriesValue(occ, names)) set({ editor: null, editorDirty: false });
@@ -1371,7 +1371,6 @@ export function EditorDrawer() {
           </div>`}
           ${repeatAsk && repeatLine && repeatLine.line && html`<div class="bc-ed-sub" role="status">${repeatLine.line}</div>`}
           ${repeatAsk && repeatLine && repeatLine.moved && html`<div class="bc-ed-sub">${repeatLine.moved}</div>`}
-          ${!seriesPlans() && !r.custom && r.freq !== 'none' && html`<div class="bc-ed-sub">${describeRepeat(buildRrule(r, form.allDay, null, repeatStart), { start: repeatStart, ends: false }) || ''}</div>`}
         </div>
 
         ${occ && occ.recurring && html`${lab('Apply to')}<div class=${'bc-ed-ctl' + flash('scope')}>

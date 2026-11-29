@@ -156,6 +156,10 @@ globalThis.fetch = async (url, init = {}) => {
   if (path === '/events/7/occurrence') return json(200, { occurrence: storedOcc() });
   if (path !== '/events/7' || init.method !== 'PATCH') return json(200, { events: [], cursor: null });
   const body = JSON.parse(init.body);
+  // A change to all events is previewed first (every server has series
+  // plans): a plan that needs no one, committed at once; the commit is the
+  // request read below.
+  if (body.preview) return json(200, { plan: { direct: true, hash: 'p1', groups: [], refusals: [] } });
   sent.push(body);
   const over = body.over || {};
   // A change to all events of a repeating event is compared with nothing
@@ -592,7 +596,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (!id || method === 'GET') return json(200, { events: [], cursor: null });
   const body = init.body ? JSON.parse(init.body) : {};
   writes.push({ id, method, body });
-  return answerFor({ id, method, body }, writes.filter((w) => w.id === id).length);
+  // n counts the change's own requests: a preview (the editor's Repeat row) is not one.
+  return answerFor({ id, method, body }, writes.filter((w) => w.id === id && !w.body.preview).length);
 };
 
 // The inventory: every request from the app that changes an event's time,
@@ -865,7 +870,9 @@ console.log('Google conflict, the editor\'s time: ' + eRows + ' edit and event r
     await settle();
     await edit();
     q('form').dispatch('submit');
-    await turns(() => !state.editor || writes.length > 1 || (writes.length === 1 && !state.confirmAsk && asked.length), 200);
+    // The Repeat row's preview is no write of the change: only the change's requests count.
+    const sends = () => writes.filter((w) => !w.body.preview).length;
+    await turns(() => !state.editor || sends() > 1 || (sends() === 1 && !state.confirmAsk && asked.length), 200);
     await settle();
   };
   // Each caller: what it does to the day, the path it goes to, the request
@@ -966,12 +973,14 @@ console.log('Google conflict, the editor\'s time: ' + eRows + ' edit and event r
   for (const c of MANY) {
     records = { 31: { ...dayShown, full: true } };
     writes = []; calls = []; asked.length = 0; reply = [];
-    answerFor = () => json(200, { kept: [] });
+    // A change that goes through its plan is previewed first; the plan needs no one, so it commits at once.
+    answerFor = (w) => json(200, w.body.preview ? { plan: { direct: true, hash: 'm1', groups: [], refusals: [] } } : { kept: [] });
     set({ occ: new Map([[dayShown.instanceId, dayShown]]), editor: null, popover: null, toasts: [], config: {} });
     await c.run(dayShown);
     await settle();
-    assert.equal(writes.length, 1, c.name + ': one request');
-    assert.deepEqual(writes[0].body, c.want(dayShown), c.name + ': no over, its own shape');
+    const change = writes.filter((w) => !w.body.preview);
+    assert.equal(change.length, 1, c.name + ': one request');
+    assert.deepEqual(strip(change[0].body, ['plan']), c.want(dayShown), c.name + ': no over, its own shape');
     dRows++;
   }
   set({ config: {} });

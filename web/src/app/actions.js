@@ -17,7 +17,7 @@ import { dayStepList } from '../ui/daysteps.js';
 import { REL_KINDS, showRelFromConfig } from '../lib/relfilter.js';
 import { VIEW_LABELS } from './commanddefs.js';
 import { timeChange, listWords } from '../lib/changeline.js';
-import { openSeriesChange, seriesPlans, planOfError } from './serieschange.js';
+import { openSeriesChange, planOfError } from './serieschange.js';
 import { seriesScopes } from './scopes.js';
 import { sendEventChange, CANCELLED, keptOf, failWords, sameItem } from './googlechange.js';
 import { stoppedWords, whereWords, useSeriesWords, stillOwnWords } from '../lib/planwords.js';
@@ -477,11 +477,8 @@ export async function resizeEvent({ instanceId, newStart, newEnd, scope }) {
 // question in one place: it was a chip at the drop point and then the
 // dialog elsewhere, each with its own confirming button. "This event"
 // confirmed acts as it always did; another scope shows its plan first.
-// With `scope` (a server without series plans, where App.js still asks at
-// the drop point) the change is made at once, as before 1.5.0.
-export function seriesDrop(kind, occ, p, scope = null) {
+export function seriesDrop(kind, occ, p) {
   const act = kind === 'resize' ? resizeEvent : moveEvent;
-  if (scope || !seriesPlans()) return act({ ...p, scope: scope || 'this' });
   const { scopes, why } = seriesScopes(occ);
   openSeriesChange({
     kind, occ, scope: 'this', scopes, why,
@@ -509,7 +506,7 @@ function followSplitLater(occ, res) {
 // back to the chooser that asked; without one, the panel or the editor that
 // was open is opened again, where the scope is chosen.
 function throughPlan({ occ, scope, kind = 'change', route = null, body, done = null, apply = null, rescope = null }) {
-  if (!occ || !occ.recurring || (scope !== 'all' && scope !== 'following') || !seriesPlans()) return false;
+  if (!occ || !occ.recurring || (scope !== 'all' && scope !== 'following')) return false;
   const back = { popover: state.popover, editor: state.editor };
   openSeriesChange({
     kind, occ, scope, route, body, done, apply, quiet: true,
@@ -703,7 +700,7 @@ export async function updateEvent(occ, fields, scope, words = null, rescope = nu
 // compared with the day as shown for the fields the names mean, so a change
 // in Google Calendar to one of them asks; Cancel saves nothing.
 export async function useSeriesValue(occ, names) {
-  if (!occ || !names || !names.length || !seriesPlans()) return false;
+  if (!occ || !names || !names.length) return false;
   const viaSeries = occ.seriesId != null && !!occ.seriesKey;
   let res;
   try {

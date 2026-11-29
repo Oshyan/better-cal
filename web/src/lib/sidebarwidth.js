@@ -28,13 +28,13 @@ export function screenKey() {
   } catch { return 'screen'; }
 }
 
-// { widths: { "1920x1080": 300, ... }, last: "1920x1080" }. A plain number
-// (before 1.4.3) was one width for every screen: it becomes the last set.
+// { widths: { "1920x1080": 300, ... }, last: "1920x1080" }. Anything else
+// (a plain number from before 1.4.3 among them) reads as nothing stored:
+// the default width, until the next drag saves this form.
 function load() {
   try {
     const raw = localStorage.getItem(SIDEBAR_KEY);
     if (raw == null) return { widths: {}, last: null };
-    if (/^\d+(\.\d+)?$/.test(raw.trim())) return { widths: { screen: clampSidebarWidth(raw) }, last: 'screen', legacy: true };
     const v = JSON.parse(raw);
     if (v && typeof v === 'object' && v.widths && typeof v.widths === 'object') return { widths: v.widths, last: v.last || null };
   } catch { /* unreadable: start over */ }
@@ -45,12 +45,12 @@ const widthOf = (key) => Number(String(key).split('x')[0]) || 0;
 
 /** The width for this screen: its own, or scaled from the last one set. */
 export function readSidebarWidth(key = screenKey()) {
-  const { widths, last, legacy } = load();
+  const { widths, last } = load();
   if (widths[key] != null) return clampSidebarWidth(widths[key]);
   if (!last || widths[last] == null) return SIDEBAR_DEFAULT;
   const from = widthOf(last);
   const to = widthOf(key);
-  if (legacy || !from || !to) return clampSidebarWidth(widths[last]);
+  if (!from || !to) return clampSidebarWidth(widths[last]);
   return clampSidebarWidth(widths[last] * (to / from));
 }
 
@@ -64,7 +64,6 @@ export function saveSidebarWidth(w, key = screenKey()) {
   const n = w == null ? SIDEBAR_DEFAULT : clampSidebarWidth(w);
   const { widths } = load();
   const next = { ...widths };
-  delete next.screen; // a pre-1.4.3 width, now this screen's
   delete next[key];
   next[key] = n; // last set goes last; the oldest screens drop off
   const keys = Object.keys(next);

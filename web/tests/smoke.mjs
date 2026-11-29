@@ -5002,10 +5002,11 @@ eq('gmaps: text alone is a search', gmapsUrl('Example Cafe', null, null), 'https
   saveSidebarWidth(300, LAPTOP);
   eq('sidebar width: each screen keeps its own', [readSidebarWidth(BIG), readSidebarWidth(LAPTOP)], [420, 300]);
   eq('sidebar width: a third screen scales from the last set', readSidebarWidth('1920x1080'), 400);
+  // A plain number, as stored before 1.4.3: read as nothing stored, never a crash or a zero width.
   store.set('bc-sidebar-w', '333');
-  eq('sidebar width: a width from before is kept on any screen', [readSidebarWidth(BIG), readSidebarWidth(LAPTOP)], [333, 333]);
+  eq('sidebar width: a width stored before 1.4.3 reads as the default on any screen', [readSidebarWidth(BIG), readSidebarWidth(LAPTOP)], [256, 256]);
   saveSidebarWidth(350, LAPTOP);
-  eq('sidebar width: and becomes the first saved screen\'s', [readSidebarWidth(LAPTOP), Object.keys(JSON.parse(store.get('bc-sidebar-w')).widths)], [350, [LAPTOP]]);
+  eq('sidebar width: the next save stores this form, that screen alone', [readSidebarWidth(LAPTOP), Object.keys(JSON.parse(store.get('bc-sidebar-w')).widths)], [350, [LAPTOP]]);
   store.set('bc-sidebar-w', JSON.stringify({ widths: { [BIG]: 9999 }, last: BIG }));
   eq('sidebar width: a stored width out of range is clamped', readSidebarWidth(BIG), 500);
   for (let i = 0; i < 12; i++) saveSidebarWidth(260 + i, (1000 + i) + 'x800');
@@ -6710,11 +6711,9 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
   await tick();
   eq('series drag: a failed preview puts the block back and says why', [st.seriesChange, shown().start, st.toasts.slice(before7).map((t) => t.text)], [null, occ.start, ['Move failed: Down for a moment']]);
 
-  // 8. "This event" acts at once, as before, with no dialog; resize the same way.
-  reset();
-  answer = () => json({ ok: true });
-  await seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'this');
-  eq('series drag: this event moves at once', [st.seriesChange, sent.length, sent[0].scope, sent[0].preview], [null, 1, 'this', undefined]);
+  // 8. A resize goes through the dialog too. (A drop with its scope already
+  // chosen, for a server without series plans, is gone with that server:
+  // "This event" confirmed in the dialog is step 9.)
   reset();
   answer = (body) => (body.preview ? json({ plan: { ...groupPlan('z1'), groups: [] } }) : json({ ok: true }));
   dropAll('resize', st.occ.get(occ.instanceId), { ...drop, newStart: occ.start });
@@ -7031,20 +7030,19 @@ console.log('--- the editor\'s save: only what changed (#199), all events throug
   globalThis.fetch = realFetch;
 }
 
-console.log('--- series plans only where the server says so (/config seriesPlans) ---');
+console.log('--- series plans on any server: every server from 1.5.0 works them out, and a page is served by its own (#239) ---');
 {
   const realFetch = globalThis.fetch;
   const { loadConfig } = await import('../src/app/api.js');
   const { seriesDrop, useSeriesValue } = await import('../src/app/actions.js');
-  const { openSeriesChange, seriesPlans } = await import('../src/app/serieschange.js');
+  const { openSeriesChange, cancelSeriesChange } = await import('../src/app/serieschange.js');
   const { state: st, set: put } = await import('../src/app/store.js');
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const tick = async (n = 10) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
-  let config = {};
   const sent = [];
   globalThis.fetch = async (url, o = {}) => {
     const p = new URL(String(url), 'http://app.test').pathname.replace('/api/v1', '');
-    if (p === '/config') return json(config);
+    if (p === '/config') return json({ maptilerKey: null });
     if (p === '/events/63' && o.method === 'PATCH') { sent.push(JSON.parse(o.body)); return json({ ok: true }); }
     if (p === '/changes/cursor') return json({ cursor: 'g1' });
     if (p === '/events') return json({ events: [] });
@@ -7056,23 +7054,20 @@ console.log('--- series plans only where the server says so (/config seriesPlans
   st.occ.clear();
   st.occ.set(occ.instanceId, { ...occ });
 
-  config = { maptilerKey: null };
+  // A config that says nothing about series plans.
   await loadConfig();
-  eq('series gate: a server that doesn\'t say seriesPlans is taken as one without', seriesPlans(), false);
-  await seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'all');
+  seriesDrop('drag', st.occ.get(occ.instanceId), drop);
   await tick();
-  eq('series gate: off, All events goes straight to the PATCH, as before 1.5.0', [st.seriesChange, sent.length, sent[0] && sent[0].scope, sent[0] && sent[0].preview, sent[0] && sent[0].plan], [null, 1, 'all', undefined, undefined]);
-  eq('series gate: off, no dialog opens for an editor save either', openSeriesChange({ kind: 'editor', occ, body: { title: 'x' }, quiet: true }), null);
-  eq('series gate: off, Use series value sends nothing', [await useSeriesValue(occ, ['title']), sent.length], [false, 1]);
-
-  config = { seriesPlans: true };
-  await loadConfig();
-  eq('series gate: on when the server says so', seriesPlans(), true);
+  eq('series plans: a drag of a repeating event opens the series dialog, nothing sent yet', [st.seriesChange && st.seriesChange.kind, sent.length], ['drag', 0]);
+  cancelSeriesChange();
+  eq('series plans: Cancel puts the block back', st.occ.get(occ.instanceId).start, occ.start);
+  eq('series plans: an editor save for all events opens its dialog', openSeriesChange({ kind: 'editor', occ, body: { title: 'x' }, quiet: true }) !== null, true);
+  cancelSeriesChange();
   sent.length = 0;
   await useSeriesValue(occ, ['title']);
   // `over`: the title the day showed, compared in Google Calendar (googlechange.js).
-  eq('series gate: on, Use series value gives the field back on this day', sent[0], { scope: 'this', instanceStart: occ.start, useSeries: ['title'], over: { title: 'Sample swim' } });
-  put({ config: { ...st.config, seriesPlans: false }, seriesChange: null });
+  eq('series plans: Use series value gives the field back on this day', sent[0], { scope: 'this', instanceStart: occ.start, useSeries: ['title'], over: { title: 'Sample swim' } });
+  put({ seriesChange: null });
   st.occ.clear();
   globalThis.fetch = realFetch;
 }

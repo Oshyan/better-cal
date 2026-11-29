@@ -1,4 +1,7 @@
-# Every suite the deploy script gates on, on every push and pull request.
+# Every suite in tools/gates.sh, the one list the gates and both deploy
+# scripts take theirs from, on every push and pull request: each job runs the
+# suites of the groups its environment can run (`tools/gates.sh run GROUP`,
+# side by side, one line each, a failing one's last lines shown).
 # Nothing here needs a secret or the network: the PHP suite runs against
 # SQLite in memory and pure functions, the database suite against a MariaDB
 # made for the job, the smoke suite is frontend logic under Node, the static
@@ -51,10 +54,10 @@ jobs:
         env:
           COMPOSER_ALLOW_SUPERUSER: 1
         run: composer install --no-dev --no-interaction --prefer-dist
+      # The unit suite, the Google stand-in's three tests and the deploy
+      # privilege-boundary tests (the php group).
       - name: Server tests
-        run: php server/tests/run.php
-      - name: Deploy privilege-boundary tests
-        run: bash scripts/tests/deploy-security.sh
+        run: tools/gates.sh run php
 
   # What depends on the database itself (server/tests/db): foreign keys, row
   # locks, two connections at once, migrations' own SQL, against MariaDB 10.11
@@ -100,7 +103,7 @@ jobs:
       - name: Database tests
         env:
           BC_TEST_DB: mariadb:3306
-        run: php server/tests/db/run.php
+        run: tools/gates.sh run db
       # Each mutation (tools/edit-harness/mutations) patches a copy of the
       # series model, or of the Undo gate, and must trip the check it names
       # while every other check passes. Then the interleaving oracle's own
@@ -111,19 +114,22 @@ jobs:
       - name: Edit harness mutations
         env:
           BC_TEST_DB: mariadb:3306
+          GATES_MUTATION_JOBS: '4'
         run: |
-          php tools/edit-harness/mutations/run.php --jobs 4
-          ./tools/edit-harness/run.sh --interleave --oracle-probes
-      # A full run of one seed (the fixed cases included, every required
-      # category of the plan-data checks executed), on four processes at once.
-      - name: Edit harness, a full seed
+          tools/gates.sh run mutations
+          tools/gates.sh run oracle-probes
+      # One seed of 300 cases with every fixed case (every required category
+      # of the plan-data checks executed), on four processes at once. 300, not
+      # the 1,000 tools/gates.sh full keeps before a push: decisions.md, "CI's
+      # harness seeds run 300 cases".
+      - name: Edit harness, a seed
         env:
           BC_TEST_DB: mariadb:3306
-        run: ./tools/edit-harness/run.sh --seed 7 --cases 1000 --quiet --shards 4
+        run: tools/gates.sh seed local
       # The same harness with every series on a Google calendar served by the
-      # stand-in Google (no network): a full seed on four processes, the fixed
-      # cases and sequences included (the Google split among them), so every
-      # category the mode can run is required, as on the full seed above.
+      # stand-in Google (no network): a seed of 300 cases on four processes,
+      # the fixed cases and sequences included (the Google split among them),
+      # so every category the mode can run is required, as on the seed above.
       # Only this mode checks what Google holds after each edit (8-google,
       # e-google) and Undo through Google; a shard that ran without --google
       # fails the run. As shipped, the same as tools/gates.sh runs it: undo of
@@ -132,7 +138,7 @@ jobs:
       - name: Edit harness, Google mode
         env:
           BC_TEST_DB: mariadb:3306
-        run: ./tools/edit-harness/run.sh --google --seed 7 --cases 1000 --quiet --shards 4 --series-undo off
+        run: tools/gates.sh seed google
       # The interleaving mode: Google-backed series through runs of writes here,
       # changes at Google, polls, failures injected into a write, Finish, Put
       # back, undo and redo (docs/design/interleaving-invariants.md), a seed of
@@ -146,7 +152,8 @@ jobs:
       - name: Edit harness, interleaving
         env:
           BC_TEST_DB: mariadb:3306
-        run: ./tools/edit-harness/run.sh --interleave --seed 7 --cases 300 --fixed --quiet --no-shrink --series-undo off --shards 4
+          GATES_INTERLEAVE_SHARDS: '4'
+        run: tools/gates.sh seed interleave
 
   # A fresh install on the lowest PHP: Composer installs from the lock file
   # exactly as docs/install.md says, and the suite runs again with the real
@@ -183,12 +190,12 @@ jobs:
       - name: Known dependency vulnerabilities
         working-directory: server
         run: composer audit --no-dev --locked
-      - name: Server tests with the installed libraries
+      # The unit suite again with the installed libraries required, and the
+      # release trust-boundary tests (offline fixtures, no signing key).
+      - name: Server tests with the installed libraries, and release checks
         env:
           BC_REQUIRE_LIBS: '1'
-        run: php server/tests/run.php
-      - name: Release trust-boundary tests (offline fixtures, no signing key)
-        run: bash scripts/tests/release-security.sh
+        run: tools/gates.sh run unit release
 
   web:
     name: Frontend suites
@@ -198,23 +205,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - name: Smoke tests, four time zones
-        run: |
-          for zone in America/Los_Angeles UTC Asia/Tokyo Pacific/Auckland; do
-            echo "== $zone =="
-            TZ="$zone" node web/tests/smoke.mjs | tail -1
-          done
-      - name: Static module graph
-        run: node --experimental-vm-modules web/tests/static.mjs | tail -1
-      - name: MCP server
-        run: node tools/mcp/test.mjs
-      - name: CI dependency pins
-        run: node scripts/check-ci-pins.mjs
-      - name: Vendored libraries match their pins and list
-        run: node scripts/vendor.mjs --verify
-      - name: Dependency-watch reporting
-        run: node scripts/tests/dependency-watch.mjs
-      - name: Release manifest contract
-        run: node scripts/tests/release-manifest.mjs
-      - name: Release notes
-        run: node scripts/tests/release-notes.mjs
+      # The node group: the smoke suite in every zone of the list, the static
+      # module graph, the MCP server, CI's dependency pins, the vendored
+      # libraries against their pins, dependency-watch reporting, the release
+      # manifest contract and the release notes.
+      - name: Frontend and script suites
+        run: tools/gates.sh run node

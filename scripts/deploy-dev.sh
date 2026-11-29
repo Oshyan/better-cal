@@ -162,14 +162,9 @@ deploy_failure_recovery() {
 
 if [ "${SKIP_TESTS:-0}" != "1" ]; then
   echo "== pre-flight tests =="
-  node --experimental-vm-modules "${ROOT_DIR}/web/tests/static.mjs" 2>/dev/null | tail -1
-  # Several zones, not just Pacific: see scripts/deploy.sh.
-  for zone in America/Los_Angeles UTC Europe/Berlin Asia/Kolkata Asia/Tokyo Pacific/Auckland; do
-    printf '%-20s ' "${zone}"
-    TZ="${zone}" node "${ROOT_DIR}/web/tests/smoke.mjs" 2>/dev/null | tail -1
-  done
-  php "${ROOT_DIR}/server/tests/run.php" | tail -1
-  bash "${ROOT_DIR}/scripts/tests/deploy-security.sh" | tail -1
+  # Every suite of the one list that needs no database server (tools/gates.sh,
+  # the light group; see scripts/deploy.sh).
+  deploy_preflight bash "${ROOT_DIR}/tools/gates.sh" run light
 fi
 
 stage "connect"

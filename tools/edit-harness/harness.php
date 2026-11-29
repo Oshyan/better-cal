@@ -9,7 +9,7 @@
 //
 // --fixed runs the fixed cases (cases/*.json, or the files named) after the
 // drawn ones (--cases 0 for the fixed ones alone; a full run of 1,000 cases or
-// more takes them all); --save-spec writes each
+// more takes them all; a bare --fixed makes any run full); --save-spec writes each
 // case's complete spec to DIR, as a fixed case is written; --findings names
 // the findings file; --model loads the series model from FILE instead of the
 // tree (the mutation runner's patched copy, mutations/run.php); --find names
@@ -56,8 +56,9 @@ if ($shards < 1) {
 $child = isset($opts['shard']);
 [$shard, $ofShards] = $child ? array_map('intval', explode('/', (string) $opts['shard'], 2)) + [1 => 1] : [0, 1];
 $partialFile = isset($opts['partial']) ? (string) $opts['partial'] : null;
-// A full run must execute every required category; a slice or one family needn't.
-$full = $onlyFamily === null && $onlyCase === null && $cases >= 1000;
+// A full run must execute every required category: 1,000 cases or more, or any count with every fixed case (a bare
+// --fixed: CI's 300, decisions.md "CI's harness seeds run 300 cases"); a slice, one family or some fixed cases needn't.
+$full = $onlyFamily === null && $onlyCase === null && ($cases >= 1000 || $fixed === []);
 // --every-option F: the share of drawn whole-series cases that commit every option of every choice (README, Every Option).
 $everyOption = isset($opts['every-option']) ? (float) $opts['every-option'] : null;
 if ($everyOption !== null && ($everyOption < 0 || $everyOption > 1)) {

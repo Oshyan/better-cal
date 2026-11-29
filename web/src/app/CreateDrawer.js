@@ -14,6 +14,7 @@ import { trapFocus } from '../ui/DayExpand.js';
 import { PALETTE } from '../lib/color.js';
 import { Icon } from '../ui/icons.js';
 import { WorkerNote } from './system.js';
+import { focusOnOpen } from './focusopen.js';
 
 const TITLES = {
   calendar: 'New calendar',
@@ -46,6 +47,9 @@ export function CreateDrawer() {
     setFolderId(req.folderId != null ? String(req.folderId) : '');
     setBusy(false);
   }, [req]);
+
+  // Its first field takes the cursor as the panel opens (#336).
+  useEffect(() => { if (req) focusOnOpen(panelRef.current); }, [req]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Tab') trapFocus(panelRef.current, e); };
@@ -153,7 +157,7 @@ export function CreateDrawer() {
       ${!(kind === 'import' && into) && html`<label class="bc-field">
         <span>Name${kind === 'subscribe' || kind === 'import' ? ' (optional)' : ''}${kind === 'import' ? ', for a single file' : ''}</span>
         <input
-          value=${name} autofocus required=${kind === 'person' || kind === 'folder'}
+          value=${name} required=${kind === 'person' || kind === 'folder'}
           placeholder=${kind === 'person' ? "Person's name" : ''}
           onInput=${(e) => setName(e.target.value)}
         />

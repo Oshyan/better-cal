@@ -27,6 +27,7 @@ import {
 } from '../lib/dates.js';
 import { dayRangeDraft, dayRangeLabel } from '../lib/quickcreate.js';
 import { gmapsUrl, validCoordinates, locationKind } from '../lib/maps.js';
+import { focusOnOpen } from './focusopen.js';
 
 // "Jun 3 · 9:00 AM" / "Jun 3 · all day" for member and picker rows.
 function fmtWhen(occ) {
@@ -370,7 +371,7 @@ export function TripRow({ occ: occProp }) {
         onInput=${(e) => setQuery(e.target.value)}
         onKeyDown=${(e) => { if (e.key === 'Enter') e.preventDefault(); }}
         aria-label="Search trips by title"
-        autofocus
+        ref=${focusOnOpen}
       />
       <div class="bc-trip-search-list">
         ${searchResults.length === 0 && html`<span class="bc-trip-empty">No matching trips loaded</span>`}

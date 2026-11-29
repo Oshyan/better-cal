@@ -12,6 +12,7 @@ import { jumpToDate, openDetail, addAvailabilitySpan, updateAvailabilitySpan, de
 import { PageShell, EmptyState, Skeleton } from './PageShell.js';
 import { useOwnList, superseded } from './lists.js';
 import { CalDot, Icon } from '../ui/icons.js';
+import { focusOnOpen } from './focusopen.js';
 import { parseISO, occDayKey, fmtTime, dateOfDayKey, dayKeyOf, toISOWithOffset } from '../lib/dates.js';
 
 function fmtDay(iso) {
@@ -283,7 +284,7 @@ export function PeoplePage() {
         <div class="bc-person-head">
           ${editingId === p.id
             ? html`<form class="bc-views-saveform" onSubmit=${(e) => submitRename(p, e)}>
-                <input value=${name} autofocus onInput=${(e) => setName(e.target.value)} aria-label="Person name" />
+                <input value=${name} ref=${focusOnOpen} onInput=${(e) => setName(e.target.value)} aria-label="Person name" />
                 <button type="submit" class="bc-btn bc-btn-primary">Save</button>
                 <button type="button" class="bc-btn" onClick=${() => setEditingId(null)}>Cancel</button>
               </form>`
@@ -342,7 +343,7 @@ export function PeoplePage() {
         </div>`}
         ${notesId === p.id && html`<div class="bc-person-notesedit">
           <textarea
-            value=${notes} autofocus rows="3" aria-label=${'Notes for ' + p.name}
+            value=${notes} ref=${focusOnOpen} rows="3" aria-label=${'Notes for ' + p.name}
             placeholder="Freeform notes: how you met, birthday, preferences..."
             onInput=${(e) => setNotes(e.target.value)}
           ></textarea>

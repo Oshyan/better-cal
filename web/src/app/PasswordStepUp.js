@@ -4,6 +4,7 @@
 
 import { html, useState } from '../../vendor/index.js';
 import { api } from './api.js';
+import { focusOnOpen } from './focusopen.js';
 
 export function usePasswordStepUp() {
   const [pending, setPending] = useState(null);
@@ -62,7 +63,7 @@ export function usePasswordStepUp() {
       <label class="bc-field">
         <span>Password</span>
         <span class="bc-login-pw">
-          <input type=${shown ? 'text' : 'password'} value=${password} onInput=${(e) => setPassword(e.target.value)} required autofocus autocomplete="current-password" />
+          <input type=${shown ? 'text' : 'password'} value=${password} onInput=${(e) => setPassword(e.target.value)} required ref=${focusOnOpen} autocomplete="current-password" />
           <button type="button" class="bc-link-btn" onClick=${() => setShown(!shown)} aria-pressed=${!shown}>${shown ? 'Hide' : 'Show'}</button>
         </span>
       </label>

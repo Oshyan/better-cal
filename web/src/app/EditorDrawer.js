@@ -47,6 +47,7 @@ import { seriesScopes } from './scopes.js';
 import { timeOf, comparedOne } from './googlechange.js';
 import { fieldNoun, useSeriesLabel } from '../lib/planwords.js';
 import { stepBack } from './historysteps.js';
+import { focusField } from './focusopen.js';
 
 const BYDAY = [['MO', 'Mon'], ['TU', 'Tue'], ['WE', 'Wed'], ['TH', 'Thu'], ['FR', 'Fri'], ['SA', 'Sat'], ['SU', 'Sun']];
 
@@ -746,12 +747,10 @@ export function EditorDrawer() {
     // A duplicate opens on its date, selected, so typing replaces it.
     if (editor.focus === 'date') {
       const d = panelRef.current && panelRef.current.querySelector('.bc-when-date input');
-      if (d) { d.focus({ preventScroll: true }); try { d.select(); } catch { /* not a text box */ } return; }
+      if (d) { focusField(d, { select: true }); return; }
     }
     const el = panelRef.current && panelRef.current.querySelector(!editor.occ && !editor.restore ? '.bc-nl-input' : '.bc-ed-title');
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    try { el.setSelectionRange(el.value.length, el.value.length); } catch { /* not a text box */ }
+    focusField(el);
   }, [opening, form]); // eslint-disable-line
 
   useEffect(() => {

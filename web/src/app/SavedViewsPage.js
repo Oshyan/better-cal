@@ -7,6 +7,7 @@ import { applySavedView, updateSavedView, deleteSavedView, saveSetting } from '.
 import { relFilterLabel } from './Toolbar.js';
 import { showRelFromConfig } from '../lib/relfilter.js';
 import { PageShell, EmptyState } from './PageShell.js';
+import { focusOnOpen } from './focusopen.js';
 
 const VIEW_TYPE_LABELS = {
   month: 'Month', weeks3: '3 weeks', weeks2: '2 weeks',
@@ -52,7 +53,7 @@ export function SavedViewsPage() {
       ${savedViews.map((v) => html`<div key=${v.id} class="bc-card">
         ${editingId === v.id
           ? html`<form class="bc-views-saveform" onSubmit=${(e) => submitRename(v, e)}>
-              <input value=${name} autofocus onInput=${(e) => setName(e.target.value)} aria-label="View name" />
+              <input value=${name} ref=${focusOnOpen} onInput=${(e) => setName(e.target.value)} aria-label="View name" />
               <button type="submit" class="bc-btn bc-btn-primary">Save</button>
               <button type="button" class="bc-btn" onClick=${() => setEditingId(null)}>Cancel</button>
             </form>`

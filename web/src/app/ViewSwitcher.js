@@ -15,6 +15,7 @@ import {
 import { trapFocus } from '../ui/DayExpand.js';
 import { Icon } from '../ui/icons.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
+import { focusOnOpen } from './focusopen.js';
 
 // onDone runs after a view is applied (or the pending choice resolves).
 export function useSavedViewPicker(onDone) {
@@ -139,7 +140,7 @@ export function ViewSwitcher() {
       <div class="bc-views-sep"></div>
       ${saving
         ? html`<form class="bc-views-saveform" onSubmit=${submitSaveAs}>
-            <input value=${name} placeholder="View name" autofocus onInput=${(e) => setName(e.target.value)} aria-label="View name" />
+            <input value=${name} placeholder="View name" ref=${focusOnOpen} onInput=${(e) => setName(e.target.value)} aria-label="View name" />
             <button type="submit" class="bc-btn bc-btn-primary" disabled=${!name.trim()}>Save</button>
           </form>`
         : html`<button type="button" class="bc-views-item" onClick=${() => setSaving(true)}>Save current as...</button>`}

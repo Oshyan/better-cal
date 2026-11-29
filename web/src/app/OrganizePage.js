@@ -24,6 +24,7 @@ import { CalendarSettings } from './CalendarSettings.js';
 import { feedProblem } from '../lib/feedproblem.js';
 import { hasLayerRow } from '../lib/pluginlayers.js';
 import { Icon, CalDot } from '../ui/icons.js';
+import { focusOnOpen } from './focusopen.js';
 
 function folderNameOf(folders, id) {
   const f = folders.find((x) => x.id === id);
@@ -96,7 +97,7 @@ function CalendarRow({ cal, folders, contextFolderId }) {
           onClick=${() => setAdding(true)}
         >+ Add to another folder</button>`}
         ${adding && html`<select
-          class="bc-org-addsel" autofocus
+          class="bc-org-addsel" ref=${focusOnOpen}
           aria-label=${'Add ' + cal.name + ' to another folder'}
           onChange=${addTo}
           onBlur=${() => setAdding(false)}
@@ -146,7 +147,7 @@ function FolderSection({ folder, cals, folders }) {
       <span class="bc-org-icon"><${Icon} name="folder" size=${14} /></span>
       ${editing
         ? html`<input
-            class="bc-org-rename" value=${name} autofocus
+            class="bc-org-rename" value=${name} ref=${focusOnOpen}
             aria-label=${'Rename folder ' + folder.name}
             onInput=${(e) => setName(e.target.value)}
             onKeyDown=${(e) => {
@@ -233,7 +234,7 @@ function TagRow({ tag, tags, onChanged }) {
     <div class="bc-tag-line">
       ${editing
         ? html`<input
-            class="bc-org-rename" value=${name} autofocus maxlength="50"
+            class="bc-org-rename" value=${name} ref=${focusOnOpen} maxlength="50"
             aria-invalid=${unwritable ? 'true' : 'false'}
             aria-label=${'Rename tag ' + tag.name}
             onInput=${(e) => { setName(e.target.value); setAsk(null); }}

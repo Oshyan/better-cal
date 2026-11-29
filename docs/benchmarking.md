@@ -62,7 +62,7 @@ php server/bin/profile-events.php --months=5 --runs=3 [--user=1]
 php server/bin/profile-recurrence.php --months=5 --top=15 [--user=1]
 ```
 
-Both read the app's database and need its installed dependencies, so run them on the server.
+Both read the app's database and need its installed dependencies, so run them on the server. They are not in the release zip: run them on an install deployed from a checkout (`scripts/deploy.sh`), or copy them there.
 
 ## Recording a Baseline
 

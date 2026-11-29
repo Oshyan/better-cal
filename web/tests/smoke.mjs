@@ -7378,6 +7378,8 @@ await import('./opens-event.mjs');
 await import('./drag-source.mjs');
 // An occurrence's instants and day span, worked out once per object and zone (#293).
 await import('./occ-times.mjs');
+// Day view's all-day lane in one pass over the occurrence list (#293).
+await import('./dayview-allday.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

@@ -18,17 +18,16 @@ Some things will be declined because they aren't wanted in this project, and I'l
 
 ## Before You Open a Pull Request
 
-Every suite must pass. CI runs them all on every push and pull request, and the deploy script refuses to ship unless the server, frontend, deploy-security and vendor checks pass.
+Every suite must pass. The suites are one list, in `tools/gates.sh`: CI's jobs and both deploy scripts take theirs from it, so every runner runs the same suites, the smoke suite in the same time zones. CI runs them all on every push and pull request; the deploy scripts refuse to ship unless every suite that needs no database server passes, and the production deploy also needs the database suite, run there with `BC_TEST_DB` or passed in CI on the same commit.
 
 ```bash
-php server/tests/run.php                              # server
-BC_TEST_DB=127.0.0.1:3306 php server/tests/db/run.php # server, against MariaDB
-TZ=America/Los_Angeles node web/tests/smoke.mjs       # frontend logic
-node --experimental-vm-modules web/tests/static.mjs   # module graph, HTML/CSS cross-check
-node tools/mcp/test.mjs                               # MCP server
-bash scripts/tests/deploy-security.sh                 # deploy privilege boundaries
-bash scripts/tests/release-security.sh                # release and signing checks
+tools/gates.sh list                                   # every suite and its command
+tools/gates.sh run light                              # every suite that needs no database server
+BC_TEST_DB=127.0.0.1:3306 tools/gates.sh run db       # the database suite, against MariaDB
+tools/gates.sh run unit smoke-UTC                     # some suites by name
 ```
+
+`run` takes suite names or groups: `php` (the unit suite, the Google stand-in's three tests, the deploy privilege-boundary tests), `node` (the smoke suite once per zone, the module graph and HTML/CSS cross-check, the MCP server, CI's pins, the vendored libraries, the dependency-watch, release-manifest and release-notes tests), `release` (the release and signing checks, which need Python), `light` (those three) and `db`.
 
 ### Gates: Three Levels
 
@@ -36,7 +35,7 @@ bash scripts/tests/release-security.sh                # release and signing chec
 
 | Level | When | What it runs | About |
 |---|---|---|---|
-| `tools/gates.sh quick [db-test ...]` | While working, by a person or an agent | The unit suite, the frontend suites, and only the database test files you name (`undo`, `google-series`, ...): the ones near your change, and your new one | 1 to 2 minutes |
+| `tools/gates.sh quick [db-test ...]` | While working, by a person or an agent | Every suite that needs no database server (the light group), and only the database test files you name (`undo`, `google-series`, ...): the ones near your change, and your new one | 1 to 2 minutes |
 | `tools/gates.sh merge [--since REF]` | After a merge into your branch or `main` | Every suite. With `--since REF`: also the mutations aimed at files changed since REF, and one seed in each harness mode when the repeating-event engine or the Google write path changed | 3 minutes, about 8 with seeds |
 | `tools/gates.sh full` | Once, on the final tree, before a push to `main` | Every suite, the oracle probes, one recorded seed and one fresh seed in each harness mode, and the whole mutation list | 10 to 15 minutes |
 
@@ -52,7 +51,7 @@ bash scripts/tests/release-security.sh                # release and signing chec
 
 `BC_TEST_DB` is read as below; `GATES_LOG` chooses where each gate's output goes, and `GATES_SEED` fixes the fresh seed.
 
-- The deploy runs the smoke suite under five time zones, so a test that only passes in yours will be caught. Try another `TZ` before sending.
+- Every runner runs the smoke suite once in each zone of `SMOKE_ZONES` in `tools/gates.sh` (`tools/gates.sh list node` names them), so a test that only passes in yours will be caught. Try another `TZ` before sending.
 - Add a test with any behavior change. The server has two suites:
   - **`server/tests/run.php`** is plain PHP with no database server, for logic: parsing, recurrence, time zones, serializers, validation, anything that doesn't depend on how the database behaves. Where it needs a table it uses SQLite in memory, so PHP needs `pdo_sqlite` (`php8.4-sqlite3` on Debian and Ubuntu). The CalDAV and iCalendar checks also need `composer install` in `server/` and are skipped without it.
   - **`server/tests/db/`** runs against MariaDB with the schema the migrations build, for anything that depends on the database: undo and the journal, foreign keys and what cascades, ordering, transactions and row locks, two connections at once, and migrations that change data. It needs Composer's libraries (`composer install` in `server/`). Each run makes its own database and drops it after writing its result; a drop that fails (a stray file the server left in the database's folder) is reported on its own line and in the summary (`scratch databases not dropped: N`) and never changes the result, and `php server/tests/db/sweep.php --older-than 6h` lists the leftovers of every runner (`--drop` drops them; it touches only the runners' prefixes and refuses a server not on this machine without `--remote`). It needs a server where it may create databases: `BC_TEST_DB` (host:port), `BC_TEST_DB_USER` and `BC_TEST_DB_PASS` (root, no password by default). A throwaway one: `docker run -d --rm -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -p 127.0.0.1:3306:3306 mariadb:10.11`. Its files run at once, each in its own process and database, as many as the machine has CPUs; `BC_TEST_JOBS=N` sets how many, and `BC_TEST_JOBS=1` runs them one after another in one database. Tests are `*.test.php` files there, each returning a function of the database. A file whose table makes it the suite's longest may run as several files over one shared include that is not itself a `*.test.php` (`google-conflict-base.php`, run as `google-conflict-base-*.test.php`, one for each of Google's copies): rows and cells are added in the include alone, each slice checks that the slices cover the table once, and `quick` takes the slices by name or `google-conflict-base*` in one process. `freshUser` gives every account the same password and hashes it once per process with the product's own options, through `Setup::createOwner`'s hash argument, so a suite that makes hundreds of accounts pays for one hash; tests about passwords and signing in make their own accounts and hash their own passwords. After every `scenario()` block and every file it checks the link rule over all data by raw SQL (`linkViolations` in `lib.php`: a live day row holds its own tags and people when its own list names them, else exactly its series'; no NULL list; no day row outliving its series) and provider identity (`identityViolations`: a live day row's Google id is its key's id under its series' form, all-day `<series>_<YYYYMMDD>` or timed `<series>_<UTC basic time>Z`; no all-day row in a zone; no clock in a key or skip of an all-day series), failing the block that left a violation; a block that builds an older or broken form on purpose names its reason as `scenario()`'s third argument, which covers both rules.

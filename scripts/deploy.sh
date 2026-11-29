@@ -49,30 +49,20 @@ fi
 # (server/src/Http/AppShell.php), so the committed files are what ships.
 if [ "${SKIP_TESTS:-0}" != "1" ]; then
   echo "== pre-flight tests =="
-  node --experimental-vm-modules "${DEPLOY_SNAPSHOT}/web/tests/static.mjs" 2>/dev/null | tail -1
-  # The frontend works in the viewer's zone, so the suite runs in several: west
-  # and east of UTC, UTC itself, a half-hour offset, and a southern-hemisphere
-  # DST zone past +12. It used to pass only in Pacific time, which hid all-day
-  # events moving a day for anyone east of their event's zone.
-  # A run that fails shows its last lines, errors included: a rare failure
-  # once stopped a deploy with nothing to go on but the last passing test.
-  for zone in America/Los_Angeles UTC Europe/Berlin Asia/Kolkata Asia/Tokyo Pacific/Auckland; do
-    printf '%-20s ' "${zone}"
-    if ! smoke_out="$(TZ="${zone}" node "${DEPLOY_SNAPSHOT}/web/tests/smoke.mjs" 2>&1)"; then
-      printf 'FAILED\n%s\n' "$(printf '%s\n' "${smoke_out}" | tail -40)"
-      false
-    fi
-    printf '%s\n' "${smoke_out}" | tail -1
-  done
-  php "${DEPLOY_SNAPSHOT}/server/tests/run.php" | tail -1
+  # The suites are the one list in tools/gates.sh, run on the snapshot: every
+  # suite that needs no database server (the light group: the unit suite, the
+  # smoke suite in the list's zones, the static graph, the vendored libraries
+  # and CI pins, the release and deploy checks, the Google stand-in's tests),
+  # side by side, a failing one's last lines shown.
   # The database suite needs a MariaDB it may make databases in (BC_TEST_DB
   # in the environment; server/tests/db/run.php). Without one here, CI must
   # have passed on this very commit, that suite included.
   if [ -n "${BC_TEST_DB:-}" ]; then
     # The snapshot has no history; the migration tests that seed through an
     # older version's code archive it from this repository.
-    BC_TEST_REPO="${ROOT_DIR}" php "${DEPLOY_SNAPSHOT}/server/tests/db/run.php" | tail -1
+    BC_TEST_REPO="${ROOT_DIR}" bash "${DEPLOY_SNAPSHOT}/tools/gates.sh" run light db
   else
+    bash "${DEPLOY_SNAPSHOT}/tools/gates.sh" run light
     ci="$(gh run list --repo Oshyan/better-cal --workflow tests.yml --commit "${DEPLOY_COMMIT}" --limit 1 \
       --json status,conclusion --jq '.[0] | [.status, .conclusion] | @tsv' 2>/dev/null || true)"
     if [ "${ci}" != $'completed\tsuccess' ]; then
@@ -81,12 +71,6 @@ if [ "${SKIP_TESTS:-0}" != "1" ]; then
     fi
     echo "database suite: passed in CI on ${DEPLOY_COMMIT:0:7}"
   fi
-  # Vendored frontend libraries must be exactly the pinned releases.
-  node "${DEPLOY_SNAPSHOT}/scripts/vendor.mjs" --verify | tail -1
-  node "${DEPLOY_SNAPSHOT}/scripts/check-ci-pins.mjs"
-  node "${DEPLOY_SNAPSHOT}/scripts/tests/dependency-watch.mjs" | tail -1
-  node "${DEPLOY_SNAPSHOT}/scripts/tests/release-manifest.mjs" | tail -1
-  bash "${DEPLOY_SNAPSHOT}/scripts/tests/deploy-security.sh" | tail -1
 fi
 
 stage "connect"

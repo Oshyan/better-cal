@@ -7380,6 +7380,8 @@ await import('./drag-source.mjs');
 await import('./focus-open.mjs');
 // A trip's question about its events, only when it holds some (#337).
 await import('./trip-members.mjs');
+// A page's back link and title stay in place as it scrolls (#338).
+await import('./page-top.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

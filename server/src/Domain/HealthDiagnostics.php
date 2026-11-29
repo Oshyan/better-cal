@@ -29,6 +29,25 @@ final class HealthDiagnostics
         return $reason . '. Sign in with a browser for full details.';
     }
 
+    /**
+     * Whether this process caches compiled PHP (OPcache). Read in the web
+     * process the health answer is served by, since the command line has a
+     * setting of its own (opcache.enable_cli) and says nothing about it.
+     * The extension's own status where it may be asked (opcache.restrict_api
+     * can refuse it), else the setting this kind of process reads.
+     */
+    public static function opcache(): bool
+    {
+        if (!extension_loaded('Zend OPcache')) {
+            return false;
+        }
+        $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
+        if (is_array($status)) {
+            return !empty($status['opcache_enabled']);
+        }
+        return filter_var(ini_get(PHP_SAPI === 'cli' ? 'opcache.enable_cli' : 'opcache.enable'), FILTER_VALIDATE_BOOL);
+    }
+
     public static function forToken(array $health): array
     {
         unset($health['cron']['command'], $health['cron']['line'], $health['emailAlerts']['systemTo'], $health['emailAlerts']['accountTo']);

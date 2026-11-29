@@ -17,6 +17,9 @@ dom.install();
 const { state, set, freshRanges } = await import('../src/app/store.js');
 const { loadWindow, api } = await import('../src/app/api.js');
 const { updateEvent } = await import('../src/app/actions.js');
+const { toISOWithOffset } = await import('../src/lib/dates.js');
+// Whole local months: the loader asks for whole local months in any zone.
+const month = (m) => toISOWithOffset(new Date(2027, m - 1, 1));
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -61,7 +64,8 @@ state.occ.clear();
 state.loadedRanges = [];
 
 // April, loaded live, then a change saved here.
-const april = ['2027-04-01T00:00:00Z', '2027-05-01T00:00:00Z'];
+const april = [month(4), month(5)];
+const wide = [month(4), month(6)];
 ok(await loadWindow(...april), 'live: April loads');
 ok(state.occ.get('801').title === 'Sample review', 'live: the event as the server has it');
 // The refresh after the save is slow: the worker answers with April as it
@@ -75,15 +79,15 @@ ok((await loadWindow(...april)) === false, 'cached: the window is not taken as l
 
 // April and May: May is held by nothing, so the cached answer fills it;
 // April's copy still stands.
-await loadWindow('2027-04-01T00:00:00Z', '2027-06-01T00:00:00Z');
+await loadWindow(...wide);
 ok(state.occ.has('802') && state.occ.get('802').title === 'Sample talk', 'cached: a stretch nothing holds is filled from it');
 ok(state.occ.get('801').title === after.title, 'cached: what was held stays as it was');
-ok(!freshRanges().some((r) => r.start < Date.parse('2027-06-01T00:00:00Z') && r.end > Date.parse('2027-05-01T00:00:00Z')), 'cached: what it filled is not fresh');
+ok(!freshRanges().some((r) => r.start < Date.parse(wide[1]) && r.end > Date.parse(april[1])), 'cached: what it filled is not fresh');
 ok(!state.windowStatus || state.windowStatus.kind !== 'failed', 'cached: no failure note over days that show');
 
 // The network answers again: the server's answer replaces what the cache filled.
 slow = false;
-ok(await loadWindow('2027-04-01T00:00:00Z', '2027-06-01T00:00:00Z'), 'live again: the window loads');
+ok(await loadWindow(...wide), 'live again: the window loads');
 ok(!state.occ.has('802'), 'live again: what only the cache had is gone, as the server has it');
 ok(state.occ.get('801').title === after.title, 'live again: the change as the server has it');
 

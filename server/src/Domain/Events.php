@@ -1445,6 +1445,14 @@ final class Events
     /** @var array<int,array{title:?string,allDay:bool}> an edited day's series, by id, for its serialization */
     private array $parentSeries = [];
 
+    /** The series rows a read already loaded, held as parentSeriesRow() would read them, so their edited days look none up. */
+    private function holdSeries(array $rows): void
+    {
+        foreach ($rows as $row) {
+            $this->parentSeries[(int) $row['id']] = ['title' => (string) $row['title'], 'allDay' => (int) $row['all_day'] === 1];
+        }
+    }
+
     private function parentSeriesRow(int $parentId): array
     {
         if (!array_key_exists($parentId, $this->parentSeries)) {
@@ -1587,6 +1595,7 @@ final class Events
                 throw new WorkBudgetExceeded('too many stored event candidates');
             }
             $masters = $this->windowRowsWithinBudget($masterIds);
+            $this->holdSeries($masters);
             $expansionBudget->checkpoint();
 
             $overrides = $this->windowOverrides(

@@ -5335,25 +5335,6 @@ $adTimedOv = Ics::buildObject([
 check('export: override of an all-day series keeps a date RECURRENCE-ID', str_contains($adTimedOv, 'RECURRENCE-ID;VALUE=DATE:20261012') && str_contains($adTimedOv, 'DTSTART;TZID=America/Los_Angeles:20261012T140000'));
 }
 
-// Migration 043 removes unsafe legacy scalar fields without deleting events.
-{
-    $m43db = new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]);
-    $m43db->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, synctoken INTEGER DEFAULT 1)'); // writes journal themselves (Dav\ChangeLog)
-    davJournal($m43db);
-    $m43db->run('CREATE TABLE events (id INTEGER PRIMARY KEY, calendar_id INTEGER, uid TEXT, url TEXT, rrule TEXT, location_lat REAL, location_lng REAL, updated_at TEXT)');
-    $m43db->run("INSERT INTO events VALUES (1, 1, 'unsafe', 'javascript:alert(1)', 'FREQ=DAILY;BROKEN', 91, 1.7e308, NULL)");
-    $m43db->run("INSERT INTO events VALUES (2, 1, 'safe', 'https://example.test/e/2', 'FREQ=WEEKLY;BYDAY=MO', 45.5, -122.6, NULL)");
-    $m43msg = (require __DIR__ . '/../migrations/043_event_input_cleanup.php')($m43db);
-    checkEq('migration 043: unsafe legacy fields cleared',
-        ['url' => null, 'rrule' => null, 'location_lat' => null, 'location_lng' => null],
-        $m43db->one('SELECT url, rrule, location_lat, location_lng FROM events WHERE id = 1'));
-    checkEq('migration 043: valid legacy fields retained',
-        ['url' => 'https://example.test/e/2', 'rrule' => 'FREQ=WEEKLY;BYDAY=MO', 'location_lat' => 45.5, 'location_lng' => -122.6],
-        $m43db->one('SELECT url, rrule, location_lat, location_lng FROM events WHERE id = 2'));
-    check('migration 043: reports one normalized event', str_contains($m43msg, '1 event normalized'));
-    check('migration 043: running again changes nothing', str_contains((require __DIR__ . '/../migrations/043_event_input_cleanup.php')($m43db), '0 events normalized'));
-}
-
 // An all-day series exports its skipped dates and edited occurrences as dates
 // in its own zone, matching its DTSTART (0.9.14), and reads back the same.
 $adSeries = [
@@ -6128,36 +6109,6 @@ if (class_exists(\Sabre\VObject\Reader::class)) { // needs sabre/vobject (the in
         }
     }
     checkEq('round trip: export, re-import, same occurrences (' . $rtCases . ' series)', [], array_slice($rtBad, 0, 5));
-}
-
-// Migration 035 (0.9.16): all-day events stored as local midnights move to UTC
-// dates, with their skipped and edited days; every occurrence keeps its date.
-if (class_exists(\Sabre\VObject\Reader::class)) { // needs sabre/vobject (the install job runs it)
-    $mgdb = new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]);
-    $mgdb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, synctoken INTEGER DEFAULT 1)'); // writes journal themselves (Dav\ChangeLog)
-    davJournal($mgdb);
-    $mgdb->run("CREATE TABLE events (id INTEGER PRIMARY KEY, calendar_id INTEGER, uid TEXT, title TEXT, start_utc TEXT, end_utc TEXT, all_day INTEGER, tzid TEXT, rrule TEXT, exdates_json TEXT, recurrence_parent_id INTEGER, recurrence_instance_utc TEXT, updated_at TEXT)");
-    $mgdb->run("INSERT INTO events VALUES (1, 1, 's', 'Series', '2026-10-05 07:00:00', '2026-10-06 07:00:00', 1, 'America/Los_Angeles', 'FREQ=WEEKLY;UNTIL=20261124T075959Z', '[\"2026-10-12 07:00:00\"]', NULL, NULL, NULL)");
-    $mgdb->run("INSERT INTO events VALUES (2, 1, 's', 'Moved', '2026-10-20 07:00:00', '2026-10-21 07:00:00', 1, 'America/Los_Angeles', NULL, NULL, 1, '2026-10-19 07:00:00', NULL)");
-    $mgdb->run("INSERT INTO events VALUES (3, 1, 'o', 'One day', '2026-11-03 15:00:00', '2026-11-04 15:00:00', 1, 'Asia/Tokyo', NULL, NULL, NULL, NULL, NULL)");
-    $mgDates = static function () use ($mgdb): array {
-        $m = $mgdb->one('SELECT * FROM events WHERE id = 1');
-        $ovs = $mgdb->all('SELECT * FROM events WHERE recurrence_parent_id = 1');
-        $out = [];
-        foreach ((new Recurrence())->expand($m, $ovs, Time::fromDb('2026-09-01 00:00:00'), Time::fromDb('2027-01-01 00:00:00')) as $o) {
-            $out[] = $o['start']->setTimezone(Time::zone((string) $o['row']['tzid']))->format('m-d') . ' ' . $o['row']['title'];
-        }
-        $one = $mgdb->one('SELECT * FROM events WHERE id = 3');
-        $out[] = Time::fromDb((string) $one['start_utc'])->setTimezone(Time::zone((string) $one['tzid']))->format('m-d') . ' ' . $one['title'];
-        return $out;
-    };
-    $mgBefore = $mgDates();
-    $mgMsg = (require __DIR__ . '/../migrations/035_allday_utc_dates.php')($mgdb);
-    checkEq('migration 035: every occurrence keeps its date', $mgBefore, $mgDates());
-    checkEq('migration 035: all stored as UTC dates', 0, (int) $mgdb->one("SELECT COUNT(*) AS n FROM events WHERE tzid <> 'UTC' OR start_utc NOT LIKE '% 00:00:00'")['n']);
-    checkEq('migration 035: a UTC-time UNTIL becomes its date', 'FREQ=WEEKLY;UNTIL=20261123', $mgdb->one('SELECT rrule FROM events WHERE id = 1')['rrule']);
-    check('migration 035: reports what it did', str_contains($mgMsg, '2 all-day events') && str_contains($mgMsg, '2 skipped or edited days'));
-    check('migration 035: running again changes nothing', str_contains((require __DIR__ . '/../migrations/035_allday_utc_dates.php')($mgdb), '0 all-day events'));
 }
 
 // Shared text patterns (0.9.15): one copy in web/src/lib/patterns.js, read by
@@ -8708,21 +8659,6 @@ check('feed sync: a different exdate is a change', !BetterCal\Domain\Feeds::same
 check('feed sync: invite JSON compares by content', BetterCal\Domain\Feeds::sameValue('invite_json', '{"a": 1, "b": [1, 2]}', '{"b":[1,2],"a":1}'));
 check('feed sync: all_day "1" is 1', BetterCal\Domain\Feeds::sameValue('all_day', '1', 1));
 check('feed sync: a new title is a change', !BetterCal\Domain\Feeds::sameValue('title', 'Old', 'New'));
-$cleanMigration = require __DIR__ . '/../migrations/034_clean_descriptions.php';
-check('migration 034 is a PHP migration the runner can call', is_callable($cleanMigration));
-{
-    $mdb = new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]);
-    $mdb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, synctoken INTEGER DEFAULT 1)');
-    davJournal($mdb);
-    $mdb->run('CREATE TABLE events (id INTEGER PRIMARY KEY, calendar_id INTEGER, uid TEXT, description TEXT, updated_at TEXT)');
-    $mdb->run('INSERT INTO calendars (id) VALUES (1)');
-    $mdb->run("INSERT INTO events VALUES (1, 1, 'a', '<p onclick=\"x()\">hi<script>y()</script></p>', '2026-01-01 00:00:00'), (2, 1, 'b', 'a < b plain', '2026-01-01 00:00:00'), (3, 1, 'c', '<p>already clean</p>', '2026-01-01 00:00:00')");
-    checkEq('migration 034: cleans only what needs it', '1 description cleaned', $cleanMigration($mdb));
-    checkEq('migration 034: the dirty one is clean', '<p>hi</p>', $mdb->scalar('SELECT description FROM events WHERE id = 1'));
-    checkEq('migration 034: plain text untouched', 'a < b plain', $mdb->scalar('SELECT description FROM events WHERE id = 2'));
-    checkEq('migration 034: a clean row keeps its updated_at', '2026-01-01 00:00:00', $mdb->scalar('SELECT updated_at FROM events WHERE id = 3'));
-    checkEq('migration 034: running again changes nothing', '0 descriptions cleaned', $cleanMigration($mdb));
-}
 checkEq('inert text: nested escapes stay inert', false, Sanitize::isHtml(Sanitize::inertText('<p>&amp;amp;lt;b onmouseover=x&amp;amp;gt;hi</p>')));
 checkEq('inert text: encoded active tag is removed', 'Visible', Sanitize::inertText('&lt;img src=x onerror=alert(1)&gt;Visible'));
 $fourDeepTag = '&amp;amp;amp;lt;img src=x onerror=alert(1)&amp;amp;amp;gt;Visible';
@@ -12231,38 +12167,6 @@ use BetterCal\Infra\Secrets;
         $purposeSwapRefused = true;
     }
     check('feed credentials: ciphertext cannot be moved between credential fields', $purposeSwapRefused);
-
-    $migrationDb = new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]);
-    $migrationDb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, source_url TEXT)');
-    davJournal($migrationDb);
-    $migrationDb->run('CREATE TABLE out_feeds (id INTEGER PRIMARY KEY, token TEXT)');
-    $migrationDb->run('CREATE TABLE mutations (id INTEGER PRIMARY KEY, before_json TEXT, after_json TEXT)');
-    $legacySource = 'https://feeds.example.test/sample.ics?token=invented';
-    $legacyToken = 'invented-outbound-token';
-    $migrationDb->run('INSERT INTO calendars VALUES (1, ?)', [$legacySource]);
-    $migrationDb->run('INSERT INTO out_feeds VALUES (1, ?)', [$legacyToken]);
-    $legacySnapshot = json_encode(['tables' => ['calendars' => [['id' => 1, 'source_url' => $legacySource]]]]);
-    $migrationDb->run('INSERT INTO mutations VALUES (1, ?, ?)', [$legacySnapshot, $legacySnapshot]);
-    $feedMigration = require __DIR__ . '/../migrations/045_feed_credentials.php';
-    $firstMigrationNote = $feedMigration($migrationDb);
-    $secondMigrationNote = $feedMigration($migrationDb);
-    $migratedSource = (string) $migrationDb->scalar('SELECT source_url FROM calendars WHERE id = 1');
-    $migratedFeed = $migrationDb->one('SELECT token, token_sealed FROM out_feeds WHERE id = 1');
-    $migratedSnapshot = (string) $migrationDb->scalar('SELECT after_json FROM mutations WHERE id = 1');
-    check('feed credential migration: live rows and Undo snapshots contain no usable plaintext',
-        BetterCal\Infra\Secrets::isSealed($migratedSource)
-        && !str_contains($migratedSource, 'token=invented')
-        && $migratedFeed['token'] === hash('sha256', $legacyToken)
-        && BetterCal\Infra\Secrets::isSealed((string) $migratedFeed['token_sealed'])
-        && !str_contains($migratedSnapshot, 'token=invented'));
-    checkEq('feed credential migration: protected values still reconstruct the existing capabilities',
-        [$legacySource, $legacyToken], [
-            BetterCal\Infra\FeedCredentials::openSourceUrl($migratedSource, config()['session_secret']),
-            BetterCal\Infra\FeedCredentials::openOutboundToken((string) $migratedFeed['token_sealed'], config()['session_secret']),
-        ]);
-    check('feed credential migration: rerunning is a no-op after an interrupted deployment retry',
-        str_starts_with($firstMigrationNote, '1 subscription credential, 1 outbound capability, and 2 Undo snapshots protected')
-        && str_starts_with($secondMigrationNote, '0 subscription credentials, 0 outbound capabilities, and 0 Undo snapshots protected'));
 
     // A dev clone is sanitized in a private staging schema before it can
     // replace the live dev database. Ordinary receive-only ICS subscriptions

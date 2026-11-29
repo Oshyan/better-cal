@@ -31,13 +31,13 @@ BETTERCAL_BASE_URL=https://cal.example.com
 - `Support\SettingsFile` reads it as text, never with `include`. A byte-order mark, CRLF and blank lines before the guard are fine; UTF-16 or anything else in front is refused with a plain message (CLI) or a bare 503 with the details in the error log (web). A guard line that was simply deleted is put back when the rest is plainly settings: refusing to start doesn't make an already exposed file safer.
 - `.env.php` wins over `.env`; real environment variables win over both.
 - **Conversion** (`SettingsFile::convert`): writes `.env.php` through a temporary file that also ends in `.php`, keeps the mode (and owner and group, when run as root), checks it reads back to the same values, then deletes `.env`. Both present with equal values: `.env` is deleted. Both present and different: nothing changes, and the self-check says so. It only touches files owned by the account running it.
-- **Who converts:** `update.php --finish`, the database update page, `install.php` when run again, and the worker each minute when there's anything to do (`Infra\PrivateFiles`), each for files its account owns. `php server/bin/settings.php --convert` does it by hand, which is how a root-owned `.env` converts.
+- **Who converts:** `php server/bin/settings.php --convert`, run as the account that owns `.env`. Until 1.5.10 the updater, the database update page, `install.php` and the worker also converted every `.env` and older plain backup their account owned (`Infra\PrivateFiles`); every install a 1.0 or later update reaches had that done by its update to 0.9.83 or later, so they no longer do. A `.env` left over (one owned by root, say) still works, and `update.php --finish` and the self-check say so.
 - **Writers:** `install.php`, the setup page and `Setup::writeEnv` write `.env.php` and refuse to write beside an existing `.env`. `.env.example` starts with the guard line. The deploy scripts (`deploy.sh`, `deploy-backup.sh`, `deploy-dev.sh`, `push-settings.sh` with `merge-env.py`, `sanitize-dev-clone.php`) read `.env.php` when present and refuse both at once; the guard line holds no `=`, so their line parsers read both files alike.
 
 ## Other Secret Files
 
 - The access code and its session state share `better-cal-code.php`: a guard line, the readable code and instructions, then one JSON state line last. Malformed or inconsistent edited files, including files saved with Windows line endings, are treated as missing state and replaced with a fresh code. The first successful entry consumes the code and starts one session. A separate `.runtime-cache/access-code-lock.php` is never replaced or removed during the flow. Deleting the code file resets access if the browser loses its session. Unsupported locking is logged, not shown on the page; atomic writes still work, but concurrent requests may race on hosts that can't enforce locks.
-- The update record is `update-state.php` (guard, then JSON). An older `update-state.json` is still read, and removed on the next write.
+- The update record is `update-state.php` (guard, then JSON).
 - The self-check's result is `.runtime-cache/private-files.php`.
 - **PHP's error log** (`Support\ErrorLog`): where the host's `error_log` setting is a bare name or points inside the app folder (shared hosts often write `error_log` beside the running script, which for Better-Cal is `server/public`), errors go to `.runtime-cache/php-errors.php`, guarded, trimmed past 2 MB. A log the host keeps elsewhere is left alone.
 - No `.bak` or `~` copies of guarded files are ever made.
@@ -47,15 +47,12 @@ BETTERCAL_BASE_URL=https://cal.example.com
 - `DbBackup` streams gzip into `Infra\BackupCipher`: libsodium's secretstream (XChaCha20-Poly1305) in 64 KB chunks, under a `BCBK1` preface with an 8-byte key id, authenticated with every chunk; the last chunk is tagged final and nothing may follow it. Files end in `.bcbackup` and carry 128 random bits in their names.
 - **The key is derived from `BETTERCAL_SESSION_SECRET`** (libsodium KDF, context `bcbackup`). A restore needs the session secret anyway (feed credentials and Google tokens are sealed with it), so there's no extra key to keep or lose. A restore with other settings says so plainly.
 - `restore()` opens the file once and reads the whole of it, authenticating it, before it changes anything; the SQL pass reads the same handle. It still reads older plain `.sql.gz` backups once confirmed (`--allow-plain`, or the restore page's second click). Without POSIX it refuses group-writable parent folders.
-- Older plain backups beside the app are encrypted in place by the conversion above; the update record follows the new name.
 - `php server/bin/backup.php --decrypt FILE OUT` writes a plain `.sql.gz` for phpMyAdmin or `mysql`.
 - After a failed database update, the database update page offers "Restore the database as it was" from the backup it just made.
 
 ## Copies Beside the App
 
-- Settings in copies `update.php` made (`<name>-<version>`, `<name>-<version>-rolled-back`) are converted when their code reads `.env.php`, or when the copy is the update's previous version, which a rollback gives its `.env` back. A copy someone made by hand (`better-cal-old`, a staging copy) runs as it is and is never touched; the self-check notes it when it still keeps `.env`.
-- The updater keeps its newest two previous versions and database backups, and prunes older copies it made. Copies made by hand are never removed.
-- **Rolling back to a version before 0.9.83**, which reads only `.env`: `update.php --rollback` writes `.env` from `.env.php` into that version's folder (and removes the `.env.php` it can't read), and says that version doesn't guard its settings.
+- The updater keeps its newest two previous versions and database backups, and prunes older copies it made. Copies made by hand are never removed; the self-check notes one that still keeps `.env`.
 
 ## The Worker's Output
 

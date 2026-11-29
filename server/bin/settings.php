@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 // The settings file and the other private files (docs/private-files.md).
 //
-//   php server/bin/settings.php --convert   move .env to .env.php and encrypt older backups
+//   php server/bin/settings.php --convert   move .env to .env.php
 //   php server/bin/settings.php --check     can the private files be downloaded? (as Settings, System says)
 //
-// Better-Cal converts on its own after an update, for files that belong to
-// the account it runs as. Run this as the account that owns .env (root, on a
-// server where .env is root-owned) to convert the rest.
+// Settings have been in .env.php since 0.9.83, and an update to 0.9.83 or
+// later converted every .env its account owned. Run this as the account that
+// owns a .env left over (root, on a server where .env was root-owned).
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use BetterCal\Infra\PrivateFiles;
 use BetterCal\Infra\PrivateFilesCheck;
 use BetterCal\Infra\DbBackup;
 use BetterCal\Support\Cli;
@@ -44,7 +43,15 @@ if (isset($opt['check'])) {
     }
     exit($r['status'] === 'exposed' ? 2 : 0);
 }
-$lines = PrivateFiles::secure($cfg, true);
+$lines = [];
+try {
+    $what = SettingsFile::convert($cfg['app_root'], true);
+    if ($what !== null) {
+        $lines[] = $what;
+    }
+} catch (\Throwable $e) {
+    $lines[] = "Couldn't convert the settings: " . $e->getMessage();
+}
 foreach ($lines as $line) {
     Cli::say($line);
 }
@@ -59,6 +66,6 @@ if (is_file(SettingsFile::plain($cfg['app_root']))) {
     exit(1);
 }
 if ($lines === []) {
-    Cli::say('Nothing to convert: the settings are in .env.php and the backups are encrypted.');
+    Cli::say('Nothing to convert: the settings are in .env.php.');
 }
 exit($failed === [] ? 0 : 1);

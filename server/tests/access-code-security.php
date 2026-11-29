@@ -82,9 +82,8 @@ namespace {
         $check($gate->ensure() === false && !is_file($gate->codePath()), 'late ensure cannot revive completed operation');
         $needed = true;
         file_put_contents($gate->codePath(), SettingsFile::GUARD_PREFIX . "\nBetter-Cal setup code: AAAA-BBBB-CCCC\n");
-        file_put_contents("$root/.runtime-cache/access-code.php", SettingsFile::GUARD_PREFIX . "\n{}\n");
         $gate->ensure();
-        $check($readCode() !== 'AAAA-BBBB-CCCC' && !is_file("$root/.runtime-cache/access-code.php"), 'legacy state replaced, not imported');
+        $check($readCode() !== 'AAAA-BBBB-CCCC', 'a code file in an older form is replaced, not imported');
         $gate->finish();
 
         foreach (['broken JSON', 'edited instructions', 'extra line', 'Windows line endings'] as $edit) {

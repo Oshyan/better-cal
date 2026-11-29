@@ -14534,7 +14534,8 @@ check('access code: process/security regression suite', $accessStatus === 0, $ac
     $ours = "# BEGIN Better-Cal\nRewriteEngine On\nRewriteRule ^ index.php [END]\n# END Better-Cal\n";
     $next = "# BEGIN Better-Cal\nRewriteEngine On\nRewriteRule ^ index.php [END,QSA]\n# END Better-Cal\n";
     $panel = "# php -- BEGIN example-panel handler, do not edit\nAddHandler application/x-httpd-ea-php84 .php\n# php -- END example-panel handler, do not edit\n";
-    $legacy = (new ReflectionClassConstant($H, 'LEGACY'))->getValue()[1];
+    // A file as releases before 1.0 shipped it, with no markers.
+    $legacy = "<IfModule mod_rewrite.c>\n    RewriteEngine On\n    RewriteRule ^ index.php [END]\n</IfModule>\n";
 
     $r = $H::merge($ours, $next, hash('sha256', $ours));
     check('htaccess: an untouched file simply becomes the new one', $r === ['text' => $next, 'kept' => false, 'replaced' => false]);
@@ -14548,9 +14549,7 @@ check('access code: process/security regression suite', $accessStatus === 0, $ac
     $r = $H::merge($next, $next, null);
     check('htaccess: with no shipped hash, an identical block is not', !$r['replaced'] && !$r['kept']);
     $r = $H::merge($panel . $legacy, $next, null);
-    check('htaccess: from before 1.0, the old unmarked rules are found and swapped, the panel lines kept', $r['text'] === $panel . $next && $r['kept'] && !$r['replaced']);
-    $r = $H::merge($legacy, $next, null);
-    check('htaccess: an untouched pre-1.0 file becomes the new one', $r['text'] === $next && !$r['kept'] && !$r['replaced']);
+    check('htaccess: unmarked rules from before 1.0 are not matched: the file is replaced, and said', $r['text'] === $next && !$r['kept'] && $r['replaced']);
     $r = $H::merge("RewriteEngine On\nRewriteRule ^ mine.php\n", $next, null);
     check('htaccess: a file it can\'t match is replaced and counted as such', $r['text'] === $next && $r['replaced']);
     $r = $H::merge("AddHandler x .php", $ours, null);
@@ -14834,44 +14833,18 @@ check('access code: process/security regression suite', $accessStatus === 0, $ac
         BetterCal\Infra\PrivatePath::parentOpen($groupOpen, null, 1000, true),
     ]);
 
-    // The update record, the copies beside the app, and converting all of it.
+    // The update record: guarded, and the only one read.
     $parent = "$tmp/sites";
     mkdir($parent);
     $app = "$parent/better-cal";
-    foreach ([$app, "$parent/better-cal-0.9.80", "$parent/better-cal-0.9.81", "$parent/better-cal-0.9.84-rolled-back", "$parent/better-cal-old"] as $d) {
-        mkdir("$d/server/config", 0755, true);
-        file_put_contents("$d/VERSION", "0.9.0\n");
-    }
-    file_put_contents("$parent/better-cal-0.9.84-rolled-back/server/config/config.php", "<?php // reads .env.php\n");
-    foreach (["$parent/better-cal-0.9.80", "$parent/better-cal-old"] as $d) {
-        file_put_contents("$d/.env", "A=1\n");
-    }
+    mkdir("$app/server/config", 0755, true);
     $u = new BetterCal\Infra\Updater($app);
-    $u->ensureBackupDir();
-    file_put_contents($u->backupDir() . '/update-state.json', json_encode(['from' => '0.9.81', 'to' => '0.9.83', 'stage' => 'swapped', 'backup' => $u->backupDir() . '/db-0.9.81.sql.gz', 'previous' => "$parent/better-cal-0.9.81"]));
-    checkEq('update record: one an older version wrote is read', '0.9.81', $u->readState()['from'] ?? null);
-    file_put_contents($u->backupDir() . '/db-0.9.81.sql.gz', gzencode($sql));
-    file_put_contents("$app/.env", "BETTERCAL_SESSION_SECRET=a session secret for tests\nA=1\n");
-    file_put_contents("$parent/better-cal-0.9.81/.env", "BETTERCAL_SESSION_SECRET=a session secret for tests\nA=1\n");
-    $pcfg = ['app_root' => $app, 'session_secret' => 'a session secret for tests'];
-    check('private files: there is something to convert', BetterCal\Infra\PrivateFiles::pending($pcfg));
-    $conv = array_map('basename', $u->convertibleCopies());
-    sort($conv);
-    checkEq('private files: only copies the updater made, whose code reads .env.php or that a rollback returns to', ['better-cal-0.9.81', 'better-cal-0.9.84-rolled-back'], $conv);
-    $done = BetterCal\Infra\PrivateFiles::secure(['app_root' => $app, 'session_secret' => 'a session secret for tests']);
-    check('private files: settings converted here and in the previous copy', is_file("$app/.env.php") && !is_file("$app/.env")
-        && is_file("$parent/better-cal-0.9.81/.env.php") && !is_file("$parent/better-cal-0.9.81/.env"));
-    $state = $u->readState();
-    check('private files: the backup is encrypted, and the update record follows it', str_ends_with((string) ($state['backup'] ?? ''), '.bcbackup') && is_file((string) $state['backup']));
-    check('update record: now guarded, and the old one gone', str_starts_with((string) file_get_contents($u->statePath()), $SF::GUARD_PREFIX)
-        && str_ends_with($u->statePath(), '.php') && !is_file($u->backupDir() . '/update-state.json'));
-    check('private files: nothing left to do', !BetterCal\Infra\PrivateFiles::pending($pcfg) && count($done) === 3);
-    check('private files: a copy made by hand, or an older one, keeps its .env', is_file("$parent/better-cal-old/.env") && is_file("$parent/better-cal-0.9.80/.env"));
+    $u->writeState(['from' => '1.0.0', 'to' => '1.5.10', 'stage' => 'swapped']);
+    check('update record: written behind the guard line, and read back', str_starts_with((string) file_get_contents($u->statePath()), $SF::GUARD_PREFIX)
+        && str_ends_with($u->statePath(), '.php') && ($u->readState()['to'] ?? null) === '1.5.10');
     file_put_contents($u->backupDir() . '/update-state.json', json_encode(['from' => '0.9.82', 'to' => '0.9.84', 'stage' => 'swapped']));
     touch($u->backupDir() . '/update-state.json', time() + 5);
-    checkEq('update record: after a rollback, an older updater\'s newer record wins', '0.9.84', $u->readState()['to'] ?? null);
-    $u->writeState($u->readState());
-    check('update record: and is moved into the guarded one', !is_file($u->backupDir() . '/update-state.json') && ($u->readState()['to'] ?? null) === '0.9.84');
+    checkEq('update record: a record in the form before 0.9.83 is not read, newer or not', '1.5.10', $u->readState()['to'] ?? null);
 
     // PHP's error log.
     $EL = BetterCal\Support\ErrorLog::class;

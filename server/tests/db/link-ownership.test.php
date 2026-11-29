@@ -674,7 +674,6 @@ return static function (Db $db): void {
             'Domain/Series/OwnFields.php:follow' => 'the one function',
             'Domain/Labels.php:setEventTags' => 'the link setter (follows a master\'s days)',
             'Domain/Labels.php:replaceEventPeople' => 'the link setter (follows a master\'s days)',
-            'Domain/Labels.php:setEventPeople' => 'the link setter by name (no caller)',
             'Domain/Events.php:applyPeoplePatch' => 'the link setter for a request\'s people',
             // Neutral: rows that are not day rows, or links of rows that are not.
             'Domain/Events.php:createLocked' => 'neutral: a new event or series has no days',
@@ -701,7 +700,7 @@ return static function (Db $db): void {
                 if (preg_match('/function\s+(\w+)\s*\(/', $line, $m) && !preg_match('/\bfn\s*\(|static fn|=\s*function/', $line)) {
                     $fn = $m[1];
                 }
-                $writes = preg_match('/(INTO|DELETE FROM|UPDATE)\s+`?(event_tags|event_people|\$table)\b|(setEventTags|replaceEventPeople|setEventPeople|applyPeoplePatch)\(|->(insert|upsert|upsertMany)\(\s*(\'events\'|\$table)/', $line)
+                $writes = preg_match('/(INTO|DELETE FROM|UPDATE)\s+`?(event_tags|event_people|\$table)\b|(setEventTags|replaceEventPeople|applyPeoplePatch)\(|->(insert|upsert|upsertMany)\(\s*(\'events\'|\$table)/', $line)
                     && !preg_match('/^\s*(\*|\/\/)/', $line) && !preg_match('/function\s+\w+\s*\(/', $line);
                 if ($writes) {
                     $found[substr($file->getPathname(), strlen($root) + 1) . ':' . $fn] = true;

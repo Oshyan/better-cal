@@ -620,23 +620,6 @@ final class Plugins
         return $unmet;
     }
 
-    /** Enabled plugins that declare a `requires` on $id. */
-    public function dependentsOf(string $id): array
-    {
-        $enabled = [];
-        foreach ($this->db->all('SELECT id FROM plugins WHERE enabled = 1') as $r) {
-            $enabled[(string) $r['id']] = true;
-        }
-        $out = [];
-        foreach ($this->scan() as $p) {
-            $pid = (string) $p['id'];
-            if (isset($enabled[$pid]) && in_array($id, $p['manifest']['requires'] ?? [], true)) {
-                $out[] = $pid;
-            }
-        }
-        return $out;
-    }
-
     /** disabled_reason when revoking an API key turned the plugin off; Review lists these. */
     public const TOKEN_REVOKED = 'Turned off because the API key that enabled or configured it was revoked or expired.';
 

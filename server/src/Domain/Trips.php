@@ -321,12 +321,6 @@ final class Trips
         return [$freshContainer, $freshMember, $calendarIds];
     }
 
-    /** @return list<array> current link rows of a container, for undo snapshots */
-    private function linkRows(int $containerId): array
-    {
-        return $this->db->all('SELECT * FROM event_links WHERE container_id = ? ORDER BY id', [$containerId]);
-    }
-
     /**
      * Bump updated_at on both sides so CalDAV etags (md5 of updated_at)
      * change along with the RELATED-TO lines.

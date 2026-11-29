@@ -73,12 +73,8 @@ final class ReviewController
             }
             $open = $c['status'] === 'open';
             if (in_array($c['kind'], [ReviewQueue::KIND_MAIL_LIMIT, ReviewQueue::KIND_MODEL_LIMIT, ReviewQueue::KIND_MAIL_ERROR, ReviewQueue::KIND_GOOGLE_DIFFERS, ReviewQueue::KIND_GOOGLE_EMPTY, ReviewQueue::KIND_GOOGLE_READ_ONLY, ReviewQueue::KIND_GOOGLE_NOT_SHOWN], true)) {
-                $isModel = $c['kind'] === ReviewQueue::KIND_MODEL_LIMIT;
-                $dismissPath = match ($c['kind']) {
-                    ReviewQueue::KIND_MAIL_ERROR => "/review/mail-errors/{$c['id']}/dismiss",
-                    ReviewQueue::KIND_GOOGLE_DIFFERS, ReviewQueue::KIND_GOOGLE_EMPTY, ReviewQueue::KIND_GOOGLE_READ_ONLY, ReviewQueue::KIND_GOOGLE_NOT_SHOWN => "/review/google-differences/{$c['id']}/dismiss",
-                    default => $isModel ? "/review/model-limits/{$c['id']}/dismiss" : "/review/mail-limits/{$c['id']}/dismiss",
-                };
+                // Every notice is dismissed by the one route (ReviewQueue::dismissNotice), whatever its kind.
+                $dismissPath = "/review/notices/{$c['id']}/dismiss";
                 $items[] = [
                     'key' => $c['kind'] . ':' . $c['id'],
                     'kind' => $c['kind'],
@@ -469,24 +465,6 @@ final class ReviewController
         return Response::json(['item' => $this->queue->dismiss((int) $req->user['id'], (int) $params['id'])]);
     }
 
-    public function dismissMailLimit(Request $req, array $params): Response
-    {
-        $req->requireSession('Review decisions');
-        return Response::json(['item' => $this->queue->dismissMailLimit((int) $req->user['id'], (int) $params['id'])]);
-    }
-
-    public function dismissModelLimit(Request $req, array $params): Response
-    {
-        $req->requireSession('Review decisions');
-        return Response::json(['item' => $this->queue->dismissModelLimit((int) $req->user['id'], (int) $params['id'])]);
-    }
-
-    public function dismissMailError(Request $req, array $params): Response
-    {
-        $req->requireSession('Review decisions');
-        return Response::json(['item' => $this->queue->dismissMailError((int) $req->user['id'], (int) $params['id'])]);
-    }
-
     /** POST /review/notices/:id/reopen: a dismissed notice open again, from the event's own line about it. */
     public function reopenNotice(Request $req, array $params): Response
     {
@@ -499,12 +477,6 @@ final class ReviewController
     {
         $req->requireSession('Review decisions');
         return Response::json(['item' => $this->queue->dismissNotice((int) $req->user['id'], (int) $params['id'])]);
-    }
-
-    public function dismissGoogleDifferences(Request $req, array $params): Response
-    {
-        $req->requireSession('Review decisions');
-        return Response::json(['item' => $this->queue->dismissGoogleDifferences((int) $req->user['id'], (int) $params['id'])]);
     }
 
     /** Finish a series change half done at Google: the rest of it from Google's state (GoogleSeries). */

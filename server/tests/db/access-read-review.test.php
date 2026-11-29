@@ -67,9 +67,9 @@ return static function (Db $db): void {
         $s = $make('reader');
         $id = (int) $db->scalar("SELECT id FROM review_items WHERE user_id = ? AND status = 'open' AND kind = 'google_read_only'", [$s->u]);
         $other = freshUser($db);
-        $e = PA::caught(fn() => (new ReviewQueue($db, $s->events))->dismissGoogleDifferences($other, $id));
+        $e = PA::caught(fn() => (new ReviewQueue($db, $s->events))->dismissNotice($other, $id));
         check('another account can\'t dismiss it', $e !== null && $items($s) === ['google_read_only'], PA::code($e) ?? 'dismissed');
-        (new ReviewQueue($db, $s->events))->dismissGoogleDifferences($s->u, $id);
+        (new ReviewQueue($db, $s->events))->dismissNotice($s->u, $id);
         $cal = $s->d->calendars->serializeById($s->u, $s->calendarId);
         checkEq('dismissed: no item open, the calendar still read-only here (editable false, its level as Google gave it)', [[], ['google_read_only'], false, 'reader'],
             [$items($s), $items($s, 'dismissed'), $cal['editable'] ?? null, $cal['googleAccessRole'] ?? null]);
@@ -80,7 +80,7 @@ return static function (Db $db): void {
         checkEq('dismissed, a poll at the same level: nothing opens again', [[], ['google_read_only']], [$items($s), $items($s, 'dismissed')]);
         checkEq('dismissed: an edit is still refused, after asking Google', 'google_read_only', $edit($s));
         checkEq('the refusal brings the dismissed item back', [['google_read_only'], []], [$items($s), $items($s, 'dismissed')]);
-        (new ReviewQueue($db, $s->events))->dismissGoogleDifferences($s->u, $id);
+        (new ReviewQueue($db, $s->events))->dismissNotice($s->u, $id);
         $s->fake->role = 'freeBusyReader';
         ($s->poll)();
         checkEq('busy times only, a state of its own: a new item opens', [['google_read_only'], []], [$items($s), $items($s, 'dismissed')]);
@@ -88,7 +88,7 @@ return static function (Db $db): void {
         $edit($s);
         checkEq('not shown: a new item opens', [['google_not_shown'], []], [$items($s), $items($s, 'dismissed')]);
         $nid = (int) $db->scalar("SELECT id FROM review_items WHERE user_id = ? AND status = 'open' AND kind = 'google_not_shown'", [$s->u]);
-        (new ReviewQueue($db, $s->events))->dismissGoogleDifferences($s->u, $nid);
+        (new ReviewQueue($db, $s->events))->dismissNotice($s->u, $nid);
         $s->fake->role = 'writer';
         ($s->poll)();
         checkEq('access back: stored writer, nothing open or dismissed (the state ended)', ['writer', [], []],

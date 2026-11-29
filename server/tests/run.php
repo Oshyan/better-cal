@@ -1953,14 +1953,14 @@ $rdb->run('CREATE TABLE mail_admissions (id INTEGER PRIMARY KEY, user_id INTEGER
     checkEq('review mail limit: aggregate count and latest bounded context', [2, 'Another ticket', 'other@example.com'],
         [$notice['detail']['count'], $notice['detail']['latestSubject'], $notice['detail']['latestFrom']]);
     checkEq('review mail limit: kind-specific count', 1, $queue->openCount(1, BetterCal\Domain\ReviewQueue::KIND_MAIL_LIMIT));
-    checkEq('review mail limit: dismissing it never needs an event', 'dismissed', $queue->dismissMailLimit(1, $mailNotice)['status']);
+    checkEq('review mail limit: dismissing it never needs an event', 'dismissed', $queue->dismissNotice(1, $mailNotice)['status']);
     $modelNotice = $queue->holdModelLimit(1, 'model_calendar_hour', 'AI filter processing is temporarily paused.', '2026-10-08T12:00:00Z', 9, 'Concerts', 25);
     checkEq('review model limit: repeated deferral updates one bounded notice', $modelNotice,
         $queue->holdModelLimit(1, 'model_calendar_hour', 'AI filter processing is temporarily paused.', '2026-10-08T12:00:00Z', 9, 'Concerts', 10));
     $modelItem = array_values(array_filter($queue->listFor(1), static fn(array $i): bool => $i['kind'] === 'model_limit'))[0];
     checkEq('review model limit: aggregate keeps calendar and bounded latest batch context', [2, 9, 10],
         [$modelItem['detail']['count'], $modelItem['detail']['calendarId'], $modelItem['detail']['latestBatchSize']]);
-    checkEq('review model limit: dismissing it never needs an event', 'dismissed', $queue->dismissModelLimit(1, $modelNotice)['status']);
+    checkEq('review model limit: dismissing it never needs an event', 'dismissed', $queue->dismissNotice(1, $modelNotice)['status']);
 }
 
 // Phase 11 trigger-path reproduction: an unknown-UID METHOD:REQUEST reaches

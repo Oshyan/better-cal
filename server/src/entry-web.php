@@ -303,10 +303,6 @@ function bc_handle_api(Request $request, array $cfg): void
         $router->add('POST', "$base/review/replies/:id/dismiss", [$reviewController, 'dismissReply']);
         $router->add('POST', "$base/review/invite-changes/:id/accept", [$reviewController, 'acceptInviteChange']);
         $router->add('POST', "$base/review/invite-changes/:id/dismiss", [$reviewController, 'dismissInviteChange']);
-        $router->add('POST', "$base/review/mail-limits/:id/dismiss", [$reviewController, 'dismissMailLimit']);
-        $router->add('POST', "$base/review/mail-errors/:id/dismiss", [$reviewController, 'dismissMailError']);
-        $router->add('POST', "$base/review/model-limits/:id/dismiss", [$reviewController, 'dismissModelLimit']);
-        $router->add('POST', "$base/review/google-differences/:id/dismiss", [$reviewController, 'dismissGoogleDifferences']);
         $router->add('POST', "$base/review/notices/:id/dismiss", [$reviewController, 'dismissNotice']);
         $router->add('POST', "$base/review/notices/:id/reopen", [$reviewController, 'reopenNotice']);
         $router->add('POST', "$base/review/google-half/:id/finish", [$reviewController, 'finishGoogle']);

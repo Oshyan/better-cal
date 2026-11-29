@@ -199,7 +199,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | The last write wins while one of our changes is being sent; between changes, Google is read first and a write is conditional on what was read | the owner's choice, 2026-11-13 ("Last write wins! We document that explicitly"; on guarding the seconds while our own change is sent: "don't make our app bend ... | 2026-11-13 |
 | Sync and Storage | One day of a repeating event on Google may take the other form | the owner's choice, 2026-11-13 ("Remove refusal, fix this, of course") | 2026-11-13 |
 | Sync and Storage | An undo under a repeating event deleted at Google says the event was deleted | choice, 2026-11-13, by the owner's north star (say what happened and what the person can do) | 2026-11-13 |
-| Sync and Storage | A change to one event or one day on Google goes through over a change made there to another field, and asks over the same field | planned, 2026-11-13, by the owner's rule ("less cautious and more helpful"; compare by field) | 2026-11-14 |
+| Sync and Storage | A change to one event or one day on Google goes through over a change made there to another field, and asks over the same field | built for one event in 1.5.7 as "A change to one Google event reads Google first and asks only over the same field", for one day as "A change to one day of a ... | 2026-11-29 |
 | Sync and Storage | A switch between timed and all-day that Google would hide days with is refused, naming the days | choice, built after 1.5.5 (replay round 4, cause 1; probe 2026-11-13, 3.48 to 3.51 and 3.63 to 3.65) | 2026-11-13 |
 | Sync and Storage | A half-done switch that Finish would refuse for hidden days says so in Review first | choice |   |
 | Sync and Storage | Inside a change to all events a day is written with no condition, and only to a day of the series | choice, built after 1.5.5, by the owner's rule ("The last write wins while one of our changes is being sent", above); its two sentences for a day not sent and ... | 2026-11-14 |
@@ -308,3 +308,4 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Tests and Gates | The register has a generated index, and a cited title must be an entry | choice, 2026-11-28 for 1.5.10 (#295, item 12) | 2026-11-28 |
 | Tests and Gates | A Google probe finding is composed from the exchanges as recorded | choice, 2026-11-28 for 1.5.10 (#282) | 2026-11-28 |
 | Tests and Gates | Every changed event has its CalDAV journal row, checked over all data after every block | choice, 2026-11-28 for 1.5.10 (#296, item 1) | 2026-11-28 |
+| Tests and Gates | A release leaves out every tool a test loads, and the register's stale citations are corrected | choice, built |   |

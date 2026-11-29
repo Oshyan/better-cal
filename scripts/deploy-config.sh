@@ -89,14 +89,28 @@ deploy_require() {
   done
 }
 
+# The one-off options a deploy reads from its own environment (never from
+# deploy.env): their one list.
+DEPLOY_FLAGS='SKIP_TESTS SKIP_BACKUP FORCE_BRANCH CLONE_DB MOVE_INTEGRITY_QUIESCED FEED_CREDENTIALS_QUIESCED'
+
 deploy_check_flags() {
   local key
-  for key in SKIP_TESTS SKIP_BACKUP FORCE_BRANCH CLONE_DB MOVE_INTEGRITY_QUIESCED FEED_CREDENTIALS_QUIESCED; do
+  for key in ${DEPLOY_FLAGS}; do
     case "${!key:-0}" in
       0|1) ;;
       *) deploy_config_error "environment flag ${key} must be 0 or 1."; return 1 ;;
     esac
   done
+}
+
+# deploy_preflight COMMAND...: the pre-flight tests, with every deploy option
+# cleared. An option chosen for the deploy (CLONE_DB=1, SKIP_BACKUP=1) is the
+# deploy's, not the tests': inherited, it changed what the deploy-config
+# tests saw and failed them (#332).
+deploy_preflight() {
+  local key cleared=()
+  for key in ${DEPLOY_FLAGS}; do cleared+=(-u "${key}"); done
+  env "${cleared[@]}" "$@"
 }
 
 deploy_target() {

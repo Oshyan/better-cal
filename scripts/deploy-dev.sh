@@ -164,7 +164,7 @@ if [ "${SKIP_TESTS:-0}" != "1" ]; then
   echo "== pre-flight tests =="
   # Every suite of the one list that needs no database server (tools/gates.sh,
   # the light group; see scripts/deploy.sh).
-  bash "${ROOT_DIR}/tools/gates.sh" run light
+  deploy_preflight bash "${ROOT_DIR}/tools/gates.sh" run light
 fi
 
 stage "connect"

@@ -60,9 +60,9 @@ if [ "${SKIP_TESTS:-0}" != "1" ]; then
   if [ -n "${BC_TEST_DB:-}" ]; then
     # The snapshot has no history; the migration tests that seed through an
     # older version's code archive it from this repository.
-    BC_TEST_REPO="${ROOT_DIR}" bash "${DEPLOY_SNAPSHOT}/tools/gates.sh" run light db
+    BC_TEST_REPO="${ROOT_DIR}" deploy_preflight bash "${DEPLOY_SNAPSHOT}/tools/gates.sh" run light db
   else
-    bash "${DEPLOY_SNAPSHOT}/tools/gates.sh" run light
+    deploy_preflight bash "${DEPLOY_SNAPSHOT}/tools/gates.sh" run light
     ci="$(gh run list --repo Oshyan/better-cal --workflow tests.yml --commit "${DEPLOY_COMMIT}" --limit 1 \
       --json status,conclusion --jq '.[0] | [.status, .conclusion] | @tsv' 2>/dev/null || true)"
     if [ "${ci}" != $'completed\tsuccess' ]; then

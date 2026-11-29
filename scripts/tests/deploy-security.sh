@@ -306,5 +306,29 @@ case "${stdin_output}" in
   *) not_ok 'backup helper does not start correctly when streamed to bash -s' ;;
 esac
 
+# The pre-flight tests see the same environment whatever deploy options are
+# set (#332): each option in the one list, set to 1, changes nothing they see,
+# and every run of the gates in either deploy goes through deploy_preflight.
+preflight_env() { (source "${ROOT_DIR}/scripts/deploy-config.sh"; "$@"; deploy_preflight env | LC_ALL=C sort); }
+preflight_flags="$(source "${ROOT_DIR}/scripts/deploy-config.sh"; printf '%s' "${DEPLOY_FLAGS}")"
+preflight_clear() { local key; for key in ${preflight_flags}; do unset "${key}"; done; }
+preflight_baseline="$(preflight_env preflight_clear)"
+for flag in ${preflight_flags}; do
+  if [ "$(preflight_env export "${flag}=1")" = "${preflight_baseline}" ] \
+    && [[ "${preflight_baseline}" != *"${flag}="* ]]; then
+    ok
+  else
+    not_ok "deploy option ${flag} reaches the pre-flight tests"
+  fi
+done
+unrouted="$(cat "${ROOT_DIR}/scripts/deploy.sh" "${ROOT_DIR}/scripts/deploy-dev.sh" \
+  | grep -E 'tools/gates\.sh' | grep -vE '^[[:space:]]*#' | grep -v 'deploy_preflight bash' || true)"
+if [ -n "${preflight_flags}" ] && [ -z "${unrouted}" ] \
+  && [[ "${deploy_source}" == *'deploy_preflight bash'* ]] && [[ "${dev_source}" == *'deploy_preflight bash'* ]]; then
+  ok
+else
+  not_ok "a deploy runs its pre-flight tests outside deploy_preflight: ${unrouted}"
+fi
+
 echo "Deploy security tests: ${passed} passed, ${failed} failed"
 [ "${failed}" -eq 0 ]

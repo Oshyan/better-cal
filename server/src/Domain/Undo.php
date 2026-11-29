@@ -3187,7 +3187,7 @@ final class Undo
             }
             if ($now === null) {
                 if ($series !== null && $this->skipStands($entryId, $series, $before, $after, (string) $row['recurrence_instance_utc'])) {
-                    $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), [], 'gone');
+                    $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), $this->refersTo($before, (int) $row['id']), 'gone');
                     $before = self::withoutEvent($before, (int) $row['id']);
                 }
                 continue; // nothing holds its day now: the snapshot row comes back as it was
@@ -3318,7 +3318,7 @@ final class Undo
                 // leaves it: nothing to compose onto, so the row is not
                 // brought back (one the entry kept off the day goes with
                 // the entry), and what it held is named as removed.
-                $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), [], 'gone');
+                $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), $this->refersTo($before, (int) $row['id']), 'gone');
                 $before = self::withoutEvent($before, (int) $row['id']);
                 continue;
             }
@@ -3552,6 +3552,31 @@ final class Undo
             }
         }
         return $tables;
+    }
+
+    /**
+     * What refers to row $id, for naming a day an undo does not bring back
+     * (Feeds::droppedDay): what refers to it in the database now
+     * (OwnFields::references, as every other caller names it), and what the
+     * entry's snapshot holds for it and would have put back with it. A row
+     * the entry removed is not in the database, and what referred to it
+     * went with it (each cascades), so for such a row the snapshot is the
+     * only place its trip, its duplicate decisions and its plugin data are.
+     * Read by comparison: the rows of the reference tables that leaving the
+     * row out of $tables takes out (withoutEvent).
+     *
+     * @return list<string>
+     */
+    private function refersTo(array $tables, int $id): array
+    {
+        $refs = OwnFields::references($this->db, [$id])[$id] ?? [];
+        $without = self::withoutEvent($tables, $id);
+        foreach (OwnFields::REFERENCES as $kind => [$table]) {
+            foreach (array_keys(array_diff_key($tables[$table] ?? [], $without[$table] ?? [])) as $i) {
+                $refs[] = $kind . ':' . self::keyOf($table, $tables[$table][$i]);
+            }
+        }
+        return array_values(array_unique($refs));
     }
 
     /**

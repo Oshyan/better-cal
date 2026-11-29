@@ -146,7 +146,84 @@ final class Time
         return (new \DateTimeImmutable("$m[1]-$m[2]-$m[3] 00:00:00", self::zone($tzid)))->setTimezone(self::utc());
     }
 
-    /** Parse an ISO8601 string (with or without offset) into a UTC instant. */
+    /** The forms parseWire reads: a calendar date, alone or with a clock and an optional offset. */
+    private const WIRE = '/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:(Z)|([+-])(\d{2}):?(\d{2}))?)?$/i';
+
+    /**
+     * A date or a time as an API request wrote it, as a UTC instant: what
+     * parseIso gives for the same text, once the text is known to name a
+     * date and a time that exist. $field is the request's own name for the
+     * value, said in the refusal.
+     *
+     * The text is an ISO 8601 calendar date, alone or with a clock (HH:MM,
+     * with optional seconds and a fraction of one) and an optional offset
+     * (Z, ±HH:MM or ±HHMM), and every part is a value that exists: the day
+     * in that month of that year, an hour to 23, a minute and a second to
+     * 59, an offset within the 14 hours any zone has. PHP's own parser,
+     * which parseIso hands its text to, takes a part that does not exist
+     * into the next unit: 30 February is 2 March, month 00 the December
+     * before, day 00 the last day of the month before, hour 24 the next
+     * day. A request naming one was saved as another date and answered as
+     * a success. Here it is refused, and so is text in any other form,
+     * which that parser might read as anything.
+     *
+     * Whether a wall clock exists in its zone on that day is not asked
+     * here: a clock the spring change skips is a real request, read by its
+     * own rule (decisions.md, "A clock time the spring change skips").
+     *
+     * For what a request says. Another program's data (a feed, an import,
+     * a CalDAV client's object, a model's or a mail reader's draft) is read
+     * as before, by its own reader or by parseIso.
+     *
+     * @throws \InvalidArgumentException naming $field
+     */
+    public static function parseWire(string $iso, ?string $assumeTzid, string $field): \DateTimeImmutable
+    {
+        $iso = trim($iso);
+        if (preg_match(self::WIRE, $iso, $m, PREG_UNMATCHED_AS_NULL) !== 1) {
+            throw new \InvalidArgumentException("$field is not a date or time in a form read here (YYYY-MM-DD, or YYYY-MM-DDTHH:MM:SS with an optional offset): " . mb_substr($iso, 0, 60));
+        }
+        if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            throw new \InvalidArgumentException("$field names a date that does not exist: $iso");
+        }
+        if ((int) ($m[4] ?? 0) > 23 || (int) ($m[5] ?? 0) > 59 || (int) ($m[6] ?? 0) > 59) {
+            throw new \InvalidArgumentException("$field names a time that does not exist: $iso");
+        }
+        if ((int) ($m[9] ?? 0) * 60 + (int) ($m[10] ?? 0) > 14 * 60 || (int) ($m[10] ?? 0) > 59) {
+            throw new \InvalidArgumentException("$field names an offset that does not exist: $iso");
+        }
+        return self::parseIso($iso, $assumeTzid);
+    }
+
+    /**
+     * The end a repeat rule names (UNTIL), as an API request wrote it, is a
+     * date that exists, and its clock one too: YYYYMMDD, or YYYYMMDDTHHMMSS
+     * with or without Z. A rule with no UNTIL, or one whose UNTIL is not in
+     * either form (the rule's own validation refuses that), passes. The
+     * expander works a rule's end out by arithmetic, so 30 February ran the
+     * series to 2 March and month 13 into the next year.
+     *
+     * @throws \InvalidArgumentException naming $field
+     */
+    public static function assertRuleEnd(string $rrule, string $field): void
+    {
+        if (preg_match('/(?:^|;)\s*UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?\s*(?:;|$)/i', $rrule, $m) !== 1) {
+            return;
+        }
+        if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            throw new \InvalidArgumentException("$field ends on a date that does not exist: UNTIL=" . $m[1] . $m[2] . $m[3]);
+        }
+        if ((int) ($m[4] ?? 0) > 23 || (int) ($m[5] ?? 0) > 59 || (int) ($m[6] ?? 0) > 59) {
+            throw new \InvalidArgumentException("$field ends at a time that does not exist: UNTIL=" . $m[1] . $m[2] . $m[3] . 'T' . $m[4] . $m[5] . $m[6]);
+        }
+    }
+
+    /**
+     * Parse an ISO8601 string (with or without offset) into a UTC instant,
+     * as PHP's parser reads it: lenient, and a part that does not exist is
+     * taken into the next unit (30 February is 2 March). What a request
+     * says goes through parseWire first.
+     */
     public static function parseIso(string $iso, ?string $assumeTzid = null): \DateTimeImmutable
     {
         $iso = trim($iso);

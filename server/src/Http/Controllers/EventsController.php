@@ -42,8 +42,8 @@ final class EventsController
             throw HttpError::badRequest('start and end query params are required');
         }
         try {
-            $start = Time::parseIso($startRaw);
-            $end = Time::parseIso($endRaw);
+            $start = Time::parseWire($startRaw, null, 'start');
+            $end = Time::parseWire($endRaw, null, 'end');
         } catch (\InvalidArgumentException $e) {
             throw HttpError::badRequest($e->getMessage());
         }
@@ -198,6 +198,7 @@ final class EventsController
     private function onRowClock(Request $req, ?int $id, bool $instantsOnly = false): array
     {
         $body = $req->body;
+        self::realTimes(is_array($body) ? $body : []);
         if ($instantsOnly) {
             $body = array_intersect_key($body, array_flip(['instanceStart', 'start', 'end']));
         }
@@ -208,10 +209,46 @@ final class EventsController
         return $moved;
     }
 
+    /**
+     * Every date and time a request names is one that exists, checked here,
+     * where the request comes in and before anything reads it
+     * (Time::parseWire, the one strict reader): its start, end and
+     * instanceStart, the wall clocks the person typed (`typed`), and the
+     * end its repeat rule names. One that does not exist is a 400 naming
+     * the field, with nothing read or written. Past this point a value is
+     * a real date and time, so the readers behind it (shared with quick
+     * add, mail and plugins, whose times are instants already) read it as
+     * written. Every handler that takes a time takes its body through
+     * onRowClock or instanceOnRowClock, which ask this first. A value that
+     * is not text (a time in parts) is left to the endpoint's own refusal,
+     * and so are the times the person was shown (`over`): they are a base
+     * to compare with, never a time to save, and one that can't be read
+     * has its own answer (400 client_outdated, Events::wholeTime).
+     */
+    private static function realTimes(array $in): void
+    {
+        try {
+            foreach ([['', $in], ['typed.', $in['typed'] ?? null]] as [$prefix, $part]) {
+                foreach (is_array($part) ? ['start', 'end', 'instanceStart'] : [] as $key) {
+                    $value = $part[$key] ?? null;
+                    if ((is_string($value) || is_int($value) || is_float($value)) && (string) $value !== '') {
+                        Time::parseWire((string) $value, null, $prefix . $key);
+                    }
+                }
+            }
+            if (is_string($in['rrule'] ?? null)) {
+                Time::assertRuleEnd($in['rrule'], 'rrule');
+            }
+        } catch (\InvalidArgumentException $e) {
+            throw HttpError::badRequest($e->getMessage());
+        }
+    }
+
     /** The occurrence a request names (body or query), on the event's own clock. */
     private function instanceOnRowClock(Request $req, int $id): ?string
     {
         $instance = $req->str('instanceStart') ?? $req->q('instanceStart');
+        self::realTimes(['instanceStart' => $instance] + (is_array($req->body) ? $req->body : []));
         if ($instance === null) {
             return null;
         }

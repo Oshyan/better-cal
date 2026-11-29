@@ -263,3 +263,4 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Tests and Gates | The MySQL test scripts run by nothing: two join the database suite, four are named opt-in checks | owner's choice, 2026-11-28 for 1.5.10 (#294) | 2026-11-28 |
 | Tests and Gates | A test holds #299's rule: no answer serves an event's or an entry's time without its zone | choice, agreed with the owner on 2026-11-17, built 2026-11-28 for 1.5.10 (#299) | 2026-11-28 |
 | Tests and Gates | The register has a generated index, and a cited title must be an entry | choice, 2026-11-28 for 1.5.10 (#295, item 12) | 2026-11-28 |
+| Tests and Gates | A Google probe finding is composed from the exchanges as recorded | choice, 2026-11-28 for 1.5.10 (#282) | 2026-11-28 |

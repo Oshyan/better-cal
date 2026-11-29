@@ -272,6 +272,84 @@ foreach (['Sample choir', 'Invented notes', 'Example Hall', 'Example Annex', '20
     check("other events: \"$text\" is in neither the JSON nor the markdown", !str_contains($jsonText, $text) && !str_contains($mdText, $text));
 }
 
+// ---- Every finding, with events not the probe's changing all through the run (issue 282) ------------------------
+// A finding is composed from what its case read, and a case reads its exchanges as Report::keep() left them, the one
+// place that decides what of another event may be shown. So with every group run (the mail case's included) while two
+// events the probe did not make, one single and one repeating with an edited day, change every few requests (title,
+// notes, place, time, a day's own title), no finding, no recorded exchange and no line of the markdown holds any of
+// their text: each case's finding, whatever kind it is, is composed with that text in its deltas and lists.
+$fake = new FakeGoogle(CAL);
+$fake->seed(['id' => 'foreign01', 'summary' => 'Sample book club', 'description' => 'Invented club notes', 'location' => 'Example Library',
+    'start' => ['dateTime' => '2031-05-06T18:00:00-07:00', 'timeZone' => 'America/Los_Angeles'], 'end' => ['dateTime' => '2031-05-06T19:00:00-07:00', 'timeZone' => 'America/Los_Angeles']]);
+$fake->seed(['id' => 'foreign02', 'summary' => 'Sample rowing practice', 'description' => 'Invented rowing notes', 'location' => 'Example Boathouse',
+    'start' => ['dateTime' => '2031-05-07T07:00:00-07:00', 'timeZone' => 'America/Los_Angeles'], 'end' => ['dateTime' => '2031-05-07T08:00:00-07:00', 'timeZone' => 'America/Los_Angeles'],
+    'recurrence' => ['RRULE:FREQ=WEEKLY;COUNT=6']]);
+$inner = $fake->transport();
+$sent = 0;
+$changes = 0;
+$foreignUrl = static fn(string $id): string => Api::BASE . '/calendars/' . rawurlencode(CAL) . '/events/' . $id;
+$changingAll = static function (string $method, string $url, array $headers, ?array $payload) use ($inner, &$sent, &$changes, $foreignUrl): array {
+    if (++$sent % 9 === 0) {
+        $n = ++$changes;
+        $auth = ['Authorization: Bearer fake-token'];
+        $inner('PATCH', $foreignUrl('foreign01'), $auth, ['summary' => "Sample book club, moved $n", 'description' => "Invented club notes, changed $n", 'location' => "Example Library annex $n",
+            'start' => ['dateTime' => sprintf('2031-05-06T%02d:00:00-07:00', 8 + $n % 10), 'timeZone' => 'America/Los_Angeles'],
+            'end' => ['dateTime' => sprintf('2031-05-06T%02d:30:00-07:00', 8 + $n % 10), 'timeZone' => 'America/Los_Angeles']]);
+        $inner('PATCH', $foreignUrl('foreign02'), $auth, ['summary' => "Sample rowing practice, renamed $n", 'location' => "Example Boathouse dock $n"]);
+        $inner('PATCH', $foreignUrl('foreign02_20310514T140000Z'), $auth, ['summary' => "Sample rowing race day $n", 'description' => "Invented race notes $n"]);
+    }
+    return $inner($method, $url, $headers, $payload);
+};
+$api = new Api($changingAll, static fn(): string => 'fake-token', CAL, $sleep, 0.25, true);
+$report = new Report($tmp . '/foreign-every-finding');
+$report->secret($fake->owner, '{account}');
+$report->secret(CAL, '{calendar}');
+$report->secret(GUEST, '{guest}');
+$error = null;
+try {
+    (new Probe($api, $report, $sleep, ['allowOtherEvents' => true, 'guest' => GUEST]))->run();
+} catch (\Throwable $e) {
+    $error = $e;
+}
+check('foreign, every finding: the run finishes', $error === null, $error?->getMessage() ?? '');
+$jsonText = (string) file_get_contents($report->jsonPath);
+$mdText = (string) file_get_contents($report->mdPath);
+$json = json_decode($jsonText, true);
+$ran = array_values(array_unique(array_map(static fn(array $c) => (string) $c['group'], $json['cases'] ?? [])));
+check('foreign, every finding: every group that runs on the stand-in ran, the mail case included', array_diff(['1', '2', '3', '4', '5', '6', '7', '8', '10', '11', '12'], $ran) === [], json_encode($ran));
+check('foreign, every finding: every case composed a finding', array_filter($json['cases'] ?? [], static fn(array $c) => trim((string) $c['finding']) === '') === []);
+check('foreign, every finding: the other events changed all through the run (the check below is not empty)', $changes > 20, "$changes changes");
+$shown = [];
+$walk = static function (mixed $v) use (&$walk, &$shown): void {
+    if (!is_array($v)) {
+        return;
+    }
+    if (is_string($v['id'] ?? null) && str_starts_with($v['id'], 'foreign0')) {
+        $shown[] = array_keys($v);
+    }
+    foreach ($v as $item) {
+        $walk($item);
+    }
+};
+$walk($json);
+check('foreign, every finding: the other events reached recorded exchanges', $shown !== []);
+check('foreign, every finding: where they appear they are their id and status alone', array_filter($shown, static fn(array $keys) => array_diff($keys, ['id', 'status']) !== []) === [], json_encode(array_slice($shown, 0, 5)));
+$texts = ['Sample book club', 'Invented club notes', 'Example Library', 'Sample rowing', 'Invented rowing notes', 'Invented race notes', 'Example Boathouse', '2031-05-06T', '2031-05-07T07:00'];
+$inFindings = [];
+foreach ($json['cases'] ?? [] as $c) {
+    foreach ($texts as $text) {
+        foreach (['sent', 'cameBack', 'finding', 'error', 'notes'] as $field) {
+            if (str_contains((string) json_encode($c[$field] ?? ''), $text)) {
+                $inFindings[] = "{$c['id']} $field: $text";
+            }
+        }
+    }
+}
+check('foreign, every finding: no case\'s finding, came-back line, sent line or notes holds their text', $inFindings === [], implode('; ', array_slice($inFindings, 0, 8)));
+foreach ($texts as $text) {
+    check("foreign, every finding: \"$text\" is in neither the JSON nor the markdown", !str_contains($jsonText, $text) && !str_contains($mdText, $text));
+}
+
 $fake = new FakeGoogle(CAL);
 $fake->primary = true;
 [, $error] = probeRun($fake, $tmp . '/primary', [], $sleep);

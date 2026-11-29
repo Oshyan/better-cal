@@ -10,7 +10,12 @@
 // Before that, every exchange passes through keep() as it is recorded (a
 // probe case's step, an access probe row): an event the probe did not make
 // is cut to its id and status, wherever it appears in an answer (a list, a
-// delta, instances, a GET or a write's answer). What the probe made is
+// delta, instances, a GET or a write's answer). keep() is the one place that
+// decides what of another event may be shown: a case reads its exchanges as
+// keep() left them (CaseRun::step returns the kept exchange), so a finding,
+// composed from what the case read, can only show what the record shows.
+// The probe's setup and sweep read the calendar uncut (Probe::listUncut) for
+// counts and the marker test alone, and compose no text from it. What the probe made is
 // decided by its own record, never by what an event holds: the ids its
 // inserts and imports were answered with (keep() notes them itself) and any
 // it names with made() (the access probe's state from earlier stages); a day
@@ -269,11 +274,12 @@ final class CaseRun
         $this->started = Api::now();
     }
 
-    /** Records the exchange as Report::keep() leaves it; returns it whole, for the case to read. */
+    /** Records the exchange as Report::keep() leaves it, and returns it so, for the case to read: nothing else of another event reaches a finding. */
     public function step(string $phase, string $label, array $exchange): array
     {
-        $this->steps[] = ['phase' => $phase, 'label' => $label, 'exchange' => $this->report->keep($exchange)];
-        return $exchange;
+        $kept = $this->report->keep($exchange);
+        $this->steps[] = ['phase' => $phase, 'label' => $label, 'exchange' => $kept];
+        return $kept;
     }
 
     /** @return list<array> the write exchanges, in order */

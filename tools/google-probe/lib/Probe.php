@@ -114,7 +114,7 @@ final class Probe
         $this->calendarZone = (string) (is_array($cal['response']) ? ($cal['response']['timeZone'] ?? 'UTC') : 'UTC');
         $this->report->run['calendarZone'] = $this->calendarZone;
         // A cancelled day is listed even without showDeleted, in a short form with no marker (replay of 2026-11-13, A): nothing live, never another's event.
-        $others = array_filter($this->listAll(['showDeleted' => 'false', 'singleEvents' => 'false'])['items'], fn(array $e) => !self::isMarked($e) && ($e['status'] ?? '') !== 'cancelled');
+        $others = array_filter($this->listUncut(['showDeleted' => 'false', 'singleEvents' => 'false'])['items'], fn(array $e) => !self::isMarked($e) && ($e['status'] ?? '') !== 'cancelled');
         if ($others !== [] && empty($this->opts['allowOtherEvents'])) {
             throw new \RuntimeException('that calendar has ' . count($others) . ' events the probe did not make; use an empty calendar, or pass --allow-other-events (they are never touched)');
         }
@@ -127,7 +127,7 @@ final class Probe
     private function sweep(): int
     {
         $n = 0;
-        foreach ($this->listAll(['showDeleted' => 'false', 'singleEvents' => 'false'])['items'] as $e) {
+        foreach ($this->listUncut(['showDeleted' => 'false', 'singleEvents' => 'false'])['items'] as $e) {
             // An exception goes with its series; only masters and single events are deleted.
             if (self::isMarked($e) && empty($e['recurringEventId'])) {
                 $r = $this->api->call('DELETE', '/events/' . rawurlencode((string) $e['id']));
@@ -152,7 +152,7 @@ final class Probe
         }
         try {
             $swept = $this->sweep();
-            $live = count(array_filter($this->listAll(['showDeleted' => 'false', 'singleEvents' => 'false'])['items'], static fn(array $e) => self::isMarked($e) && empty($e['recurringEventId'])));
+            $live = count(array_filter($this->listUncut(['showDeleted' => 'false', 'singleEvents' => 'false'])['items'], static fn(array $e) => self::isMarked($e) && empty($e['recurringEventId'])));
             $this->report->run['cleanup'] = "each case deleted what it made; at the end $deleted more were deleted" . ($failed ? ", $failed deletes failed" : '') . ", the sweep found $swept marked events, and $live marked events are still live.";
             $this->report->run['markedLive'] = $live;
         } catch (\Throwable $e) {
@@ -323,9 +323,8 @@ final class Probe
             }
             $readTries = max($readTries, $try);
             $x['readTries'] = $try;
-            if ($c !== null) {
-                $c->step($phase, $label, $x);
-            }
+            // A case reads the page as it is recorded (CaseRun::step, Report::keep); only listUncut reads it whole.
+            $x = $c !== null ? $c->step($phase, $label, $x) : $x;
             $pages++;
             $status = $x['status'];
             if ($status !== 200 || !is_array($x['response'])) {
@@ -338,7 +337,12 @@ final class Probe
         return ['items' => $items, 'pages' => $pages, 'complete' => $status === 200 && $page === null, 'status' => $status, 'readTries' => $readTries, 'nextSyncToken' => $next];
     }
 
-    private function listAll(array $query): array
+    /**
+     * The calendar's events as Google lists them, not cut: setup counts the events the probe did not make, and the
+     * sweep finds what earlier runs left by their marker. No finding or other text is composed from it; a case's
+     * reads go through CaseRun::step.
+     */
+    private function listUncut(array $query): array
     {
         return $this->pages(null, '', '', '/events', $query, 40);
     }

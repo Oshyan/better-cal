@@ -264,3 +264,4 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Tests and Gates | A test holds #299's rule: no answer serves an event's or an entry's time without its zone | choice, agreed with the owner on 2026-11-17, built 2026-11-28 for 1.5.10 (#299) | 2026-11-28 |
 | Tests and Gates | The register has a generated index, and a cited title must be an entry | choice, 2026-11-28 for 1.5.10 (#295, item 12) | 2026-11-28 |
 | Tests and Gates | A Google probe finding is composed from the exchanges as recorded | choice, 2026-11-28 for 1.5.10 (#282) | 2026-11-28 |
+| Tests and Gates | Every changed event has its CalDAV journal row, checked over all data after every block | choice, 2026-11-28 for 1.5.10 (#296, item 1) | 2026-11-28 |

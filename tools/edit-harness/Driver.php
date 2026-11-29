@@ -1790,7 +1790,7 @@ final class Driver
 
     /**
      * f-held (Product::$seriesUndo off, the product's default in 1.5.5; decisions.md, "Undo of a whole-series change on a
-     * Google calendar waits for 1.5.6"): the edit changed a series as Google holds it (Product::seriesChanged, from the
+     * Google calendar is held back until the rebuild"): the edit changed a series as Google holds it (Product::seriesChanged, from the
      * rows), so it wrote an entry of kind series; each such entry, undone by its id, is refused 409 not_undoable with the
      * contract's words, before anything is read or sent and with nothing written; then the bare Undo passes over every
      * entry of kind series (the series' own making on a Google calendar among them) to the newest own change before it,

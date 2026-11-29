@@ -61,6 +61,7 @@ function scenario(string $name, callable $fn, ?string $rulesOptOut = null): void
     if ($outer) {
         dataRulesCheck("made outside any block, found before the block '$name'", null, null);
     }
+    $journal = $outer ? davJournalLook() : null;
     $GLOBALS['__scenarioDepth'] = ($GLOBALS['__scenarioDepth'] ?? 0) + 1;
     try {
         $fn();
@@ -71,6 +72,245 @@ function scenario(string $name, callable $fn, ?string $rulesOptOut = null): void
     }
     if ($outer) {
         dataRulesCheck("left by the block '$name'", $name, $rulesOptOut);
+        davJournalCheck($name, $journal);
+    }
+}
+
+// The CalDAV journal as one rule over all data (docs/caldav.md, What Syncs; Dav\ChangeLog's header): every calendar
+// of an account is a collection a CalDAV client syncs, and every change to an event, from CalDAV, the app, the API,
+// an import, a feed or a Google poll, reaches the client by delta sync, which reads dav_changes. So after a block,
+// every calendar object (a calendar and a uid: a series with its day rows is one object) whose served content changed
+// in the block has a dav_changes row for its uri on that calendar written in the block; an object whose calendar is
+// gone needs none (the collection went with it). Served content is what the page says a client gets: title,
+// description, location, link, status, whether it takes up time, start and end with all-day, zone and the
+// same-clock-time setting, the rule, skips and day keys, the reminders as alarms, and whether it exists at all (a
+// deleted row serves nothing). Raw SQL on the connection alone; nothing in server/src decides what passes, and the
+// object's uri is spelled out here.
+const DAV_JOURNAL_CHECK = 'every event changed in the block has its CalDAV journal row';
+
+// The writers known to change events with no journal row, found when the check came (1.5.10, #296), and not fixed
+// with it: each listed block below names one.
+const DAV_JOURNAL_FIXTURE = 'the test makes or moves rows by raw SQL, a fixture and no writer';
+const DAV_JOURNAL_SPLIT = 'a split on a Google calendar (this and following, or Planned or Maybe from a day on): SeriesPlans::googleSplitPlanned writes the new series and its days here (splitWriter) with no CalDAV journal row, and the read-back store finds them unchanged';
+const DAV_JOURNAL_ALL = 'a change to all events on a Google calendar: SeriesPlans::googlePatchAllPlanned writes the rows here (seriesPlanWriter, events of their own included) with no CalDAV journal row, and the read-back store finds them unchanged';
+const DAV_JOURNAL_RECOVERY = 'Finish or Put back of a half-done Google change (GoogleSeries recovery, its local plan through SeriesPlans::googleLocalPlan): rows written with no CalDAV journal row; rebuilt in 1.5.11';
+const DAV_JOURNAL_RESTORE = 'an undo or redo that puts back a calendar removed with its events (here the redo of an import as a new calendar): the calendar\'s journal went with it and the rows come back with none';
+/**
+ * Blocks known to change events with no journal row, by test file and block name, each with its writer. A listed block
+ * records nothing while it still misses one, and fails once it misses none, so the list only shrinks; any other block
+ * that misses one fails, so a new writer that skips the journal is caught where a test runs it. BC_TEST_DAV_JOURNAL=off
+ * switches the check off; =all prints every block's misses, listed or not.
+ */
+const DAV_JOURNAL_KNOWN = [
+    'link-rule.test.php' => [
+        'a sample block that leaves a day without its series\' tags' => DAV_JOURNAL_FIXTURE,
+    ],
+    'access-read-first-read.test.php' => [
+        'access read, first read: an event whose row holds another uid than Google\'s iCalUID is still edited, read by its id after the list' => DAV_JOURNAL_FIXTURE,
+    ],
+    'access-read-levels.test.php' => [
+        'access read, access given back after reader, before any poll: each attempt asks Google with one small list, goes through, and the Review item closes' => DAV_JOURNAL_SPLIT,
+        'access read, access given back after none, before any poll: each attempt asks Google with one small list, goes through, and the Review item closes' => DAV_JOURNAL_SPLIT,
+    ],
+    'access-read-request-counts.test.php' => [
+        'access read, request counts: every kind of write on a calendar the account may edit, as the fix branch sent it' => DAV_JOURNAL_SPLIT,
+    ],
+    'completeness.test.php' => [
+        'journal: a file imported' => DAV_JOURNAL_RESTORE,
+    ],
+    'duplicates-pass.test.php' => [
+        'duplicates pass: a hidden calendar holding the same events is linked too, so showing it shows each once' => DAV_JOURNAL_FIXTURE,
+        'duplicates pass: a new duplicate elsewhere is still linked' => DAV_JOURNAL_FIXTURE,
+        'duplicates pass: what a pass leaves out is said in words, once, and cleared when it no longer holds' => DAV_JOURNAL_FIXTURE,
+        'duplicates pass: on a busy stretch an event is compared with its nearest neighbours first, so its twin is found' => DAV_JOURNAL_FIXTURE,
+    ],
+    'edits-google.test.php' => [
+        'edit harness: a seeded slice on a Google calendar' => DAV_JOURNAL_ALL,
+    ],
+    'edits.test.php' => [
+        'edit harness: the fixed cases' => DAV_JOURNAL_SPLIT,
+    ],
+    'feed-reads.test.php' => [
+        'feed reads: a 304 to the validators skips the sync and still counts as a poll that worked' => DAV_JOURNAL_FIXTURE,
+    ],
+    'google-day-other-form-paths.test.php' => [
+        'other form: all-day series with a 15:00 day, this and following renamed from 8 Mar, request 2 of 7 (PATCH fake000001) down, then Finish' => DAV_JOURNAL_RECOVERY,
+        'other form: all-day series with a 15:00 day, this and following renamed from 8 Mar, request 3 of 7 (GET events) down, then Finish' => DAV_JOURNAL_RECOVERY,
+        'other form: all-day series with a 15:00 day, this and following renamed from 8 Mar, request 4 of 7 (POST events) down, then Finish' => DAV_JOURNAL_RECOVERY,
+    ],
+    'google-exdate-kept-through-changes.test.php' => [
+        'exdate probe: timed, this and following renamed from 25 Jan (after the day)' => DAV_JOURNAL_SPLIT,
+        'exdate probe: timed, this and following renamed from 11 Jan (before the day)' => DAV_JOURNAL_SPLIT,
+        'exdate probe: timed, this and following moved to 11:00 from 11 Jan' => DAV_JOURNAL_SPLIT,
+    ],
+    'google-finish-first-write.test.php' => [
+        'F2 sibling: this and following renamed, its first write sent and not taken, Fri 8 Jan deleted at Google, then Finish' => DAV_JOURNAL_RECOVERY,
+    ],
+    'google-series-recovery-grounds.test.php' => [
+        'a daily series renamed from 23 July on in one go, a day after the cut deleted before it' => DAV_JOURNAL_SPLIT,
+        'a daily series renamed from 23 July on with the answer of the old series\' write lost, finished from Review, a day after the cut deleted before it' => DAV_JOURNAL_RECOVERY,
+        'a daily series cut to three events in one go, a tagged day and a deleted day past the new end' => DAV_JOURNAL_ALL,
+        'a daily series cut to three events stopped at its first write (before its master write lands), finished from Review, a tagged day and a deleted day past the new end' => DAV_JOURNAL_RECOVERY,
+        'a daily series cut to three events stopped at its first write (after its master write, the answer lost), finished from Review, a tagged day and a deleted day past the new end' => DAV_JOURNAL_RECOVERY,
+    ],
+    'google-series-recovery.test.php' => [
+        'google recovery: a split with a new title and tag from the day on, stopped at the old series or at the insert, finishes with the new series as planned' => DAV_JOURNAL_RECOVERY,
+        'google recovery sweep F5, a split: the part here goes over what is there now; a later tag list is kept and named, one equal to the plan\'s is not named' => DAV_JOURNAL_RECOVERY,
+        'google recovery: a series cut short, a fatal error after its second write, then Finish or Put back: the answer and the Activity entry name as removed only rows that are gone, and the day\'s reminder and tag survive' => DAV_JOURNAL_RECOVERY,
+    ],
+    'google-series-undo.test.php' => [
+        'google undo: a day a later "this and following" took into a series of its own refuses its delete\'s redo as stale, plainly (seed 419 case 852)' => DAV_JOURNAL_SPLIT,
+        'google undo: a tag on a day with no row, then "this and following" from before it: the row carries the new series\' instance id, a later edit of that day reaches it, and the tag\'s undo is refused plainly (P2-1, split)' => DAV_JOURNAL_SPLIT,
+    ],
+    'google-series.test.php' => [
+        'google series: a shorter count leaves the exceptions it keeps alone and makes the day past the end an event of its own at Google' => DAV_JOURNAL_ALL,
+        'google series: a split with exceptions on both sides of the cut' => DAV_JOURNAL_SPLIT,
+        'google series: an insert whose answer was lost is retried, found by its id and carried on' => DAV_JOURNAL_RECOVERY,
+        'google series: an insert whose answer was lost, the event then cancelled at Google: Finish makes it live again by the one conditional write, its body only what differs from the read, If-Match that read\'s etag' => DAV_JOURNAL_RECOVERY,
+    ],
+    'google-split-switch.test.php' => [
+        'split to all-day over a renamed day at 00:00 UTC: no hidden-days refusal, the change goes through, every day shows here and at Google' => DAV_JOURNAL_SPLIT,
+    ],
+    'google-token.test.php' => [
+        'google token: a second 401 on the retried write is reported, not retried again' => DAV_JOURNAL_FIXTURE,
+        'google token: a revoked grant on the refresh after a 401 marks the account for reconnecting and the write fails cleanly' => DAV_JOURNAL_FIXTURE,
+        'google token: a poll Google answers 401 refreshes once and lists again with the new token; a second 401 is reported' => DAV_JOURNAL_FIXTURE,
+        'google token: a poll\'s 401 that comes past its deadline asks for no token and sends nothing again' => DAV_JOURNAL_FIXTURE,
+        'google token: a revoked grant on a poll\'s refresh after a 401 marks the account for reconnecting' => DAV_JOURNAL_FIXTURE,
+    ],
+    'import-skipped-day.test.php' => [
+        'import: a skipped day that lives on as an event of its own is left out and said so' => DAV_JOURNAL_FIXTURE,
+    ],
+    'link-ownership.test.php' => [
+        'link ownership: Finish and Put back of a half-done change, a day owning its tags and one following, each shape' => DAV_JOURNAL_RECOVERY,
+    ],
+    'own-mail-and-model-refusals.test.php' => [
+        'model refusals: the job error and Review carry the provider\'s reason' => DAV_JOURNAL_FIXTURE,
+    ],
+    'ranking.test.php' => [
+        'ranking: an account whose events never get scored does not keep the next account waiting' => DAV_JOURNAL_FIXTURE,
+    ],
+    'revocation.test.php' => [
+        'revocation: a change the journal does not keep' => DAV_JOURNAL_FIXTURE,
+    ],
+    'search.test.php' => [
+        'search: the time a search takes over 20,000 events' => DAV_JOURNAL_FIXTURE,
+        'search: a published search feed over its cap reports its matches' => DAV_JOURNAL_FIXTURE,
+    ],
+    'series-plan-clock.test.php' => [
+        'plan clock, a Google calendar, coordinates alone, this and following: previewed, committed a second later, goes through with the stamp of its commit' => DAV_JOURNAL_SPLIT,
+    ],
+    'undo-day-gate.test.php' => [
+        'undo day gate, google: daily split from 7 Jan here (this and following renamed): notes given to 8 Jan and undone, then redone' => DAV_JOURNAL_SPLIT,
+        'undo day gate, google: daily split from 8 Jan here: notes given to 6 Jan and undone, then redone (the day stays in the first series)' => DAV_JOURNAL_SPLIT,
+    ],
+];
+
+/** @return array{rows: array<int,array{0:int,1:string,2:?string,3:string}>, change: int}|null */
+function davJournalLook(): ?array
+{
+    $db = $GLOBALS['__rulesDb'] ?? null;
+    if ($db === null || getenv('BC_TEST_DAV_JOURNAL') === 'off') {
+        return null;
+    }
+    $rows = [];
+    $st = $db->pdo()->query("SELECT id, calendar_id, uid, recurrence_parent_id, CASE WHEN deleted_at IS NULL THEN MD5(CONCAT_WS('|',
+            calendar_id, uid, title, COALESCE(description, '\\0'), COALESCE(location, '\\0'), COALESCE(url, '\\0'), status,
+            show_as, start_utc, end_utc, all_day, tzid, floating, COALESCE(rrule, '\\0'), COALESCE(exdates_json, '\\0'),
+            COALESCE(recurrence_parent_id, '\\0'), COALESCE(recurrence_instance_utc, '\\0'), COALESCE(reminders_json, '\\0')))
+            END AS served FROM events");
+    foreach ($st->fetchAll(\PDO::FETCH_NUM) as [$id, $cal, $uid, $parent, $served]) {
+        $rows[(int) $id] = [(int) $cal, (string) $uid, $served === null ? null : (string) $served, $parent === null ? 'an event or series' : "a day of $parent"];
+    }
+    return ['rows' => $rows, 'change' => (int) $db->scalar('SELECT COALESCE(MAX(id), 0) FROM dav_changes'),
+        'entry' => (int) $db->scalar('SELECT COALESCE(MAX(id), 0) FROM mutations')];
+}
+
+/** The object a client holds for a uid: `<uid>.ics`, or base64url of the uid where the uid can't be a file name. */
+function davObjectName(string $uid): string
+{
+    $plain = $uid !== '' && $uid !== '.' && $uid !== '..' && strpbrk($uid, '/\\') === false && !str_starts_with($uid, 'b64-');
+    return $plain ? $uid . '.ics' : 'b64-' . rtrim(strtr(base64_encode($uid), '+/', '-_'), '=') . '.ics';
+}
+
+/**
+ * The objects changed since $before with no journal row written since, as "calendar <id> <uri>: <what changed>".
+ *
+ * @return list<string>
+ */
+function davJournalMissing(BetterCal\Infra\Db $db, array $before): array
+{
+    $now = davJournalLook();
+    if ($now === null) {
+        return [];
+    }
+    $changed = [];
+    $mark = static function (int $cal, string $uid, string $what, int $id) use (&$changed): void {
+        $changed["$cal\0$uid"] ??= [$cal, $uid, $what, []];
+        $changed["$cal\0$uid"][3][] = $id;
+    };
+    foreach ($now['rows'] as $id => [$cal, $uid, $served, $kind]) {
+        $was = $before['rows'][$id] ?? null;
+        if ($was === null) {
+            if ($served !== null) {
+                $mark($cal, $uid, "made row $id ($kind)", $id);
+            }
+            continue;
+        }
+        if ($was[2] === $served) {
+            continue;
+        }
+        if ($was[2] !== null) {
+            $mark($was[0], $was[1], ($served === null ? 'deleted' : 'changed') . " row $id ($kind)", $id);
+        }
+        if ($served !== null) {
+            $mark($cal, $uid, ($was[2] === null ? 'brought back' : 'changed') . " row $id ($kind)", $id);
+        }
+    }
+    foreach ($before['rows'] as $id => [$cal, $uid, $served, $kind]) {
+        if (!isset($now['rows'][$id]) && $served !== null) {
+            $mark($cal, $uid, "removed row $id ($kind)", $id);
+        }
+    }
+    $missing = [];
+    foreach ($changed as [$cal, $uid, $what, $ids]) {
+        if ($db->scalar('SELECT 1 FROM calendars WHERE id = ?', [$cal]) === null) {
+            continue;
+        }
+        $uri = davObjectName($uid);
+        if ($db->scalar('SELECT 1 FROM dav_changes WHERE calendar_id = ? AND uri = ? AND id > ? LIMIT 1', [$cal, $uri, $before['change']]) === null) {
+            // Which write it was, as the undo journal names it: the newest entry of the block that touched a row of it.
+            $by = $db->one('SELECT m.source, m.summary FROM mutations m JOIN mutation_touches t ON t.mutation_id = m.id
+                WHERE m.id > ? AND t.row_key IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY m.id DESC LIMIT 1',
+                array_merge([$before['entry']], array_map(static fn(int $i): string => "events:$i", $ids)));
+            $missing[] = "calendar $cal $uri: $what" . ($by === null ? ', by no journal entry' : ", by {$by['source']} '{$by['summary']}'");
+        }
+    }
+    return $missing;
+}
+
+function davJournalCheck(string $block, ?array $before): void
+{
+    $db = $GLOBALS['__rulesDb'] ?? null;
+    if ($before === null || $db === null) {
+        return;
+    }
+    $missing = davJournalMissing($db, $before);
+    $file = '';
+    foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+        if (str_ends_with((string) ($frame['file'] ?? ''), '.test.php')) {
+            $file = basename((string) $frame['file']);
+        }
+    }
+    $known = DAV_JOURNAL_KNOWN[$file][$block] ?? null;
+    $detail = implode('; ', array_slice($missing, 0, 8)) . (count($missing) > 8 ? '; and ' . (count($missing) - 8) . ' more' : '');
+    if (getenv('BC_TEST_DAV_JOURNAL') === 'all' && $missing !== []) {
+        echo "dav journal: $file, '$block'" . ($known !== null ? ' (listed)' : '') . ": $detail\n";
+    }
+    if ($known === null) {
+        check("$block: " . DAV_JOURNAL_CHECK, $missing === [], $detail);
+    } elseif ($missing === []) {
+        check("$block: " . DAV_JOURNAL_CHECK . " (listed: $known)", false, 'it misses none now; take it off DAV_JOURNAL_KNOWN');
     }
 }
 

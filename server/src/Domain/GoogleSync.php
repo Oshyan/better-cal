@@ -125,13 +125,10 @@ final class GoogleSync
         // token. The rows here are then the snapshot, and Feeds::sync of the
         // rows against themselves finds no difference and writes nothing, so
         // neither the snapshot nor the sync is made: the poll records the new
-        // token and its success under the same checks a sync takes. One thing
-        // that sync would have written is skipped with it: an edited day
-        // stored before migration 063 whose own list is still unknown (null)
-        // would have its list inferred by equality (OwnFields::afterSync).
-        // It stays null until the next poll that brings a change or the next
-        // whole read; every reader of the list treats null the same way
-        // meanwhile, so nothing shows differently.
+        // token and its success under the same checks a sync takes. Nothing
+        // that sync would write is skipped with it: every day's row stores
+        // its own list since migration 078, so there is no unknown list left
+        // for OwnFields::afterSync to infer.
         $unchanged = $syncToken !== null && $changes === [];
         if ($unchanged) {
             $snapshot = [];

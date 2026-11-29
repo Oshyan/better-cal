@@ -2365,7 +2365,7 @@ final class Interleave
             // Undo after an edit, its undo and a redo takes the redo back (decisions.md, "The bare Undo steps one change further
             // back on a Google calendar as it does locally", settled 2026-11-09).
             // With google_series_undo off (Product::$seriesUndo), the product's default in 1.5.5, an entry of kind series is
-            // passed over too (decisions.md, "Undo of a whole-series change on a Google calendar waits for 1.5.6").
+            // passed over too (decisions.md, "Undo of a whole-series change on a Google calendar is held back until the rebuild").
             $passedOver = fn(array $e): bool => $this->hops((int) $e['id']) % 2 === 1 || $this->heldBack((int) $e['id']);
             foreach ($entries as $e) {
                 if ((int) $e['undone'] === 0 && in_array($e['source'], ['web', 'quickadd', 'review', 'rsvp', 'dedup:owner'], true) && !$passedOver($e)) {
@@ -4050,7 +4050,7 @@ final class Interleave
         $undone = (int) $this->db->scalar('SELECT undone FROM mutations WHERE id = ?', [$entry]) === 1;
         if ($this->heldBack((int) $entry)) {
             // With the setting off: refused 409 not_undoable with the contract's words, before anything is read or sent, with
-            // nothing written (decisions.md, "Undo of a whole-series change on a Google calendar waits for 1.5.6").
+            // nothing written (decisions.md, "Undo of a whole-series change on a Google calendar is held back until the rebuild").
             $this->ran('x-undo-fields', 'held back');
             $asked = array_filter(array_slice($this->stand->fake->requests, $s0['req'], $s1['req'] - $s0['req']), static fn(array $q): bool => !in_array('X-Harness: remote', $q['headers'], true));
             $this->expect('x-undo-fields', !$out['ok'] && $error === 'not_undoable' && ($out['message'] ?? null) === Product::SERIES_UNDO_OFF,

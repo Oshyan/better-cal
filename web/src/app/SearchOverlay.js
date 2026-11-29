@@ -23,7 +23,7 @@ import { collapseDuplicates } from '../ui/duplicates.js';
 import { EmptyState } from './PageShell.js';
 import { quickAddFallback } from './commands.js';
 import { occurrenceDaySpan, isOvernight } from '../ui/monthmath.js';
-import { stepBack } from './historysteps.js';
+import { stepBack, afterHistorySettles, holdEntry, stackDepth } from './historysteps.js';
 
 // "Fri, Oct 9 · 3:00 AM"; the year only when it isn't this one (0.6.9).
 // All-day says so, and something longer than a day says when it ends: a
@@ -131,22 +131,28 @@ export function SearchOverlay() {
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   // Phone: search is a full screen, so Back closes it like the sheet and
-  // the editor (0.6.9). Picking a result leaves the entry to the event sheet.
-  // Coming back from that event (0.7.3), the sheet's entry is search's again.
+  // the editor (0.6.9). Picking a result keeps search's entry under the
+  // event sheet's, which stacks above it, so coming back from that event
+  // (0.7.3) Back lands on search's entry and search adopts it (#331,
+  // historysteps.js holdEntry).
   useEffect(() => {
     if (!open || !phone) return undefined;
-    if (history.state && (history.state.bcSearch || history.state.bcSheet)) history.replaceState({ bcSearch: 1 }, '');
-    else history.pushState({ bcSearch: 1 }, '');
+    let held = false;
     let popped = false;
     const onPop = () => { popped = true; set({ searchOpen: false }); };
-    window.addEventListener('popstate', onPop);
+    const cancel = afterHistorySettles(() => {
+      holdEntry({ bcSearch: 1 }, (st) => !!st.bcSearch);
+      held = true;
+      window.addEventListener('popstate', onPop);
+    });
     return () => {
+      cancel();
       window.removeEventListener('popstate', onPop);
-      if (!popped && history.state && history.state.bcSearch) {
-        if (state.popover) history.replaceState({ bcSheet: 1 }, '');
-        // Quick add from an empty search takes the entry over (backclose.js).
+      if (held && !popped && history.state && history.state.bcSearch) {
+        if (state.popover) { /* the event sheet stacks its entry above this one */ }
+        // Quick add from an empty search takes the entry over (backclose.js): it never comes back here.
         else if (state.quickAddOpen) history.replaceState({ bcSheet: 1, bcHandoff: 1 }, '');
-        else stepBack(1);
+        else stepBack(stackDepth());
       }
     };
   }, [open, phone]);

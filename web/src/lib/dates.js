@@ -298,10 +298,6 @@ export function addDaysDate(d, n) {
   return r;
 }
 
-export function addMinutesDate(d, n) {
-  return new Date(d.getTime() + n * 60000);
-}
-
 // --- weeks (configurable start day) ---------------------------------------
 
 // 1970-01-01 was a Thursday; the Monday of that week is 1969-12-29 (epoch
@@ -347,7 +343,6 @@ export function startOfWeekKey(key) {
 // Time formatters honor the 12/24-hour setting (setTimeFormat, from user
 // settings at boot); everything else follows the locale.
 let timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-let timeShortFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
 
 let timeFmtSetting = '';
 const zoneTimeFmts = new Map();
@@ -360,7 +355,6 @@ export function setTimeFormat(tf) {
   zoneTimeFmts.clear();
   const opts = tfOpts(tf);
   timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', ...opts });
-  timeShortFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', ...opts });
 }
 
 const monthYearFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
@@ -412,7 +406,6 @@ export function tzAbbrev(tz, at = new Date()) {
     return '';
   }
 }
-export function fmtHour(d) { return timeShortFmt.format(d); }
 export function fmtMonthYear(d) { return monthYearFmt.format(d); }
 export function fmtMonthShort(d) { return monthShortFmt.format(d); }
 export function fmtWeekdayShort(d) { return weekdayShortFmt.format(d); }
@@ -695,10 +688,4 @@ export function allDayFields(startInput, endInput) {
 export function allDayInputs(startKey, lastKey) {
   const last = lastKey && lastKey >= startKey ? lastKey : startKey;
   return { start: startKey + 'T00:00', end: addDaysKey(last, 1) + 'T00:00' };
-}
-
-// Snap a Date to the nearest `mins` minutes.
-export function snapDate(d, mins) {
-  const ms = mins * 60000;
-  return new Date(Math.round(d.getTime() / ms) * ms);
 }

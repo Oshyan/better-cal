@@ -49,7 +49,6 @@ import { CommandPalette } from './CommandPalette.js';
 import { Toasts } from './Toasts.js';
 import { ConfirmHost } from './ConfirmDialog.js';
 import { SeriesDialog } from './SeriesDialog.js';
-import { seriesPlans } from './serieschange.js';
 
 // "All events…" opens the series dialog; a server without series plans
 // takes the change at once, as before, so the chip says so.
@@ -638,12 +637,8 @@ export function App() {
   }, []);
 
   // A drag or a resize of a repeating event: the series dialog at once, the
-  // scope chosen in it (actions.js seriesDrop). Only a server without series
-  // plans still asks at the drop point and acts on the answer.
-  const dropOnSeries = useCallback((kind, occ, p) => {
-    if (seriesPlans()) seriesDrop(kind, occ, p);
-    else promptScopeAt(p.at, (scope) => seriesDrop(kind, occ, p, scope), occ);
-  }, [promptScopeAt]);
+  // scope chosen in it (actions.js seriesDrop).
+  const dropOnSeries = useCallback((kind, occ, p) => { seriesDrop(kind, occ, p); }, []);
 
   const onDropToCalendar = useCallback((occ, calendarId, at) => {
     // Option/Alt: copy onto that calendar instead of moving there.

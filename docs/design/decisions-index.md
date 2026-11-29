@@ -237,6 +237,9 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | A Google poll checks the stored calendar's size where it loads the rows | choice, built; changes where a check chosen in 0.9.29 is made |   |
 | Sync and Storage | The CalDAV change journal drops the rows a newer row of their object supersedes | owner's choice of 2026-11-28 (only the sync log; no event is touched), built | 2026-11-28 |
 | Sync and Storage | The window leaves out a series its UNTIL ended before the window, read from the rule's own text | choice, built; no stored change |   |
+| Sync and Storage | Fetched record fields out of date are kept and marked stale, for one event as for all | choice (1.5.10) |   |
+| Sync and Storage | A window answered from the worker's cache only fills, and the session re-read after it is not a first load | owner's decision to fix both effects (1.5.10) |   |
+| Sync and Storage | The client's fallbacks for servers and tabs older than 1.0 are gone | choice under the rule that the oldest version an install may update from is 1.0 (1.5.10) |   |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |
@@ -262,6 +265,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Moving Through the Calendar | An occurrence's instants and day span are worked out once per object and zone (#293) | choice (1.5.10) | 2026-11-28 |
 | Moving Through the Calendar | Day view's all-day lane is sorted into days from the window pass, not by walking the cache per day (#293) | choice (1.5.10) | 2026-11-28 |
 | Moving Through the Calendar | The agenda draws the days near the screen, keeps its list while nothing changes, and works once a frame (#293) | choice (1.5.10) | 2026-11-28 |
+| Moving Through the Calendar | On a phone, a surface a person comes back to keeps its history entry under the one opened over it | choice (1.5.10) |   |
 | Search | The limit keeps the first of the exact order | choice | 2026-11-08 |
 | Search | All is Upcoming followed by Past | choice | 2026-11-15 |
 | Search | Search opens on All, every time, with no calendar filter | owner's choice (#304) | 2026-11-15 |

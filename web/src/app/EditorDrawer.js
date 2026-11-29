@@ -40,15 +40,15 @@ import { newUnwritableTags, TAG_NAME_HINT } from '../lib/markersuggest.js';
 import { parseClockText, resolveClock, minsToHHMM, hhmmToMins, durationLabel } from '../lib/whenparse.js';
 import { editedWords, timeChange } from '../lib/changeline.js';
 import { changedFields, fieldLines, sameOpening, editorBase, newShowAsOf } from '../lib/editfields.js';
-import { openSeriesChange, cancelSeriesChange, seriesPlans } from './serieschange.js';
+import { openSeriesChange, cancelSeriesChange } from './serieschange.js';
 import { SeriesDialog } from './SeriesDialog.js';
 import { creationLine } from '../lib/seriesplan.js';
 import { seriesScopes } from './scopes.js';
 import { timeOf, comparedOne } from './googlechange.js';
 import { fieldNoun, useSeriesLabel } from '../lib/planwords.js';
-import { stepBack } from './historysteps.js';
 import { focusField } from './focusopen.js';
 import { withKeys } from './keycaps.js';
+import { stepBack, afterHistorySettles, holdEntry, stackDepth } from './historysteps.js';
 
 const BYDAY = [['MO', 'Mon'], ['TU', 'Tue'], ['WE', 'Wed'], ['TH', 'Thu'], ['FR', 'Fri'], ['SA', 'Sat'], ['SU', 'Sun']];
 
@@ -659,14 +659,16 @@ export function EditorDrawer() {
     // BEFORE seeding rather than seeding partial and re-seeding when it
     // lands: that would flip fields under the user's cursor and move the
     // dirty baseline. Opened from the popover or detail view the record is
-    // already merged and this is a no-op. If the fetch fails (offline), seed
-    // from what the window had, once, rather than never opening.
-    if (occ && !occ.full && !occ._detailFailed) {
+    // already merged and this is a no-op. A copy marked stale (something
+    // changed since it was fetched, #300) is fetched again the same way.
+    // If the fetch fails (offline), seed from what the copy had, once,
+    // rather than never opening.
+    if (occ && (!occ.full || occ.stale) && !occ._detailFailed) {
       setForm(null);
       let alive = true;
       ensureFullOccurrence(occ.instanceId).then((full) => {
         if (!alive || !sameOpening(state.editor, editor)) return;
-        set({ editor: { ...state.editor, occ: full && full.full ? full : { ...occ, _detailFailed: true } } });
+        set({ editor: { ...state.editor, occ: full && full.full && !full.stale ? full : { ...occ, _detailFailed: true } } });
       });
       return () => { alive = false; };
     }
@@ -705,29 +707,38 @@ export function EditorDrawer() {
   }, [opening]);
 
   // Phone (0.6.0): the editor is a full screen, so Back closes it, the way
-  // it closes the event sheet. Opened from that sheet (Edit), it takes over
-  // the sheet's history entry instead of stacking a second one, and the
-  // sheet leaves the entry for it (EventPopover).
+  // it closes the event sheet. Opened from that sheet (Edit), it stacks its
+  // entry above the sheet's, which the sheet leaves in place, so Back lands
+  // on the sheet's entry and the sheet comes back on it (#331,
+  // historysteps.js holdEntry).
   const phoneOpen = !!editor && (() => { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } })();
   useEffect(() => {
     if (!phoneOpen) return undefined;
-    // Back from a reload (0.9.1) the editor's entry is already there.
-    if (history.state && history.state.bcEditor) { /* adopt */ }
-    else if (history.state && history.state.bcSheet) history.replaceState({ bcEditor: 1 }, '');
-    else history.pushState({ bcEditor: 1 }, '');
+    let held = false;
     let popped = false;
     const onPop = () => {
       popped = true;
+      // The event comes back only on its sheet's own entry, where this Back
+      // landed: never one pushed during it (a reload that kept the editor's
+      // entry and not the sheet's under it).
+      if (state.editor && state.editor.returnTo && !(history.state && history.state.bcSheet)) set({ editor: { ...state.editor, returnTo: null } });
       if (state.editorDirty) discardEditorWithUndo();
       else set({ editor: null, editorDirty: false, ...editorReturn(state.editor) });
     };
-    window.addEventListener('popstate', onPop);
+    // Back from a reload (0.9.1) the editor's entry is already there.
+    const cancel = afterHistorySettles(() => {
+      holdEntry({ bcEditor: 1 }, (st) => !!st.bcEditor);
+      held = true;
+      window.addEventListener('popstate', onPop);
+    });
     return () => {
+      cancel();
       window.removeEventListener('popstate', onPop);
-      // Back to the event it was opened from (0.7.3): the sheet takes this entry again.
-      if (!popped && history.state && history.state.bcEditor) {
-        if (state.popover) history.replaceState({ bcSheet: 1 }, '');
-        else stepBack(1);
+      // Back to the event it was opened from (0.7.3): this entry comes off
+      // and the sheet adopts its own under it. Closed any other way (Save),
+      // every entry stacked there comes off.
+      if (held && !popped && history.state && history.state.bcEditor) {
+        stepBack(state.popover ? 1 : stackDepth());
       }
     };
   }, [phoneOpen]);
@@ -767,7 +778,7 @@ export function EditorDrawer() {
   const [repeatLine, setRepeatLine] = useState(null);
   const repeatReq = useRef(0);
   let repeatAsk = '';
-  if (editor && form && seriesPlans() && (form.rrule.custom || form.rrule.freq !== 'none')) {
+  if (editor && form && (form.rrule.custom || form.rrule.freq !== 'none')) {
     const base = baseOf(editor, openedForm()).form;
     const touched = !base || JSON.stringify(form.rrule) !== JSON.stringify(base.rrule);
     const [fs, fe] = formInstants(form);
@@ -966,7 +977,7 @@ export function EditorDrawer() {
       // All events, or this and following, in a series: the plan first, in
       // the dialog over the footer (SeriesDialog.js), unless it says the
       // change is direct (a split never is: it ends the series before it).
-      if (occ.recurring && (scope === 'all' || scope === 'following') && seriesPlans()) {
+      if (occ.recurring && (scope === 'all' || scope === 'following')) {
         openSeriesChange({
           kind: 'editor', occ, body: fields, quiet: true, scope,
           fields: fieldLines(fields, save.was, {
@@ -1106,7 +1117,7 @@ export function EditorDrawer() {
   // with a way to give it back (Use series value: this day only, one Undo).
   // Its form would be stale after, so the editor closes; with changes
   // typed here, those come first.
-  const own = occ && occ.isException && Array.isArray(occ.ownFields) && seriesPlans() ? occ.ownFields : [];
+  const own = occ && occ.isException && Array.isArray(occ.ownFields) ? occ.ownFields : [];
   const giveBack = async (names) => {
     if (state.editorDirty) { toast('Save or discard the changes here first'); return; }
     if (await useSeriesValue(occ, names)) set({ editor: null, editorDirty: false });
@@ -1359,7 +1370,6 @@ export function EditorDrawer() {
           </div>`}
           ${repeatAsk && repeatLine && repeatLine.line && html`<div class="bc-ed-sub" role="status">${repeatLine.line}</div>`}
           ${repeatAsk && repeatLine && repeatLine.moved && html`<div class="bc-ed-sub">${repeatLine.moved}</div>`}
-          ${!seriesPlans() && !r.custom && r.freq !== 'none' && html`<div class="bc-ed-sub">${describeRepeat(buildRrule(r, form.allDay, null, repeatStart), { start: repeatStart, ends: false }) || ''}</div>`}
         </div>
 
         ${occ && occ.recurring && html`${lab('Apply to')}<div class=${'bc-ed-ctl' + flash('scope')}>

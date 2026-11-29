@@ -62,10 +62,12 @@ final class GoogleSync
         if ($account === null) {
             throw new \RuntimeException('Google account disconnected; connect it again in Settings, Connections and add this calendar there to re-attach it, or adopt it as local');
         }
-        // Check the actual stored payload before any remote request. A count
-        // alone is not enough: individually valid 64 KiB descriptions can
-        // make SELECT * fatal long before the event ceiling is reached.
-        $this->assertCachedSnapshotFits($calendarId, $eventLimit, $deadline);
+        // The stored calendar's size (assertCachedSnapshotFits: its rows and
+        // their actual payload, since a count alone is not enough: valid
+        // 64 KiB descriptions can make SELECT * fatal long before the event
+        // ceiling) is checked where its rows are loaded, below: before the
+        // delta's merge and before Feeds::sync. A poll that loads none (an
+        // unchanged delta, a listing below reader) checks nothing (#292).
         $access = $this->auth->accessToken($account, $deadline);
         self::assertWithinDeadline($deadline);
         $googleCalendarId = (string) $calendar['google_calendar_id'];

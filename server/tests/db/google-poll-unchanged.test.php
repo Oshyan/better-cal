@@ -116,7 +116,7 @@ return static function (Db $db): void {
             ? $page([], 'sync-2') : ['status' => 500, 'body' => '{}'];
         $poll = $recorded($t);
         $calendar = $db->one('SELECT google_sync_token, last_poll_status, last_poll_error, last_ok_at FROM calendars WHERE id = ?', [$t->calendarId]);
-        checkEq('no row load, only the size check made before the request, and nothing upserted', ['count' => 0, 'rowLoads' => 0, 'sizeChecks' => 1], $poll);
+        checkEq('no row load, no size check (it is made where rows load), and nothing upserted', ['count' => 0, 'rowLoads' => 0, 'sizeChecks' => 0], $poll);
         checkEq('the rows, Activity and the CalDAV journal are as they were', $before, $state($t));
         checkEq('the new token is stored and the poll is a success with the stored count', [
             'sync-2', 'ok', null, true, 3, 'ok',
@@ -143,7 +143,7 @@ return static function (Db $db): void {
         $t->google->pages = static fn(array $q): array => $page([$master('"q2"', 'Sample sync-up, new room')], 'sync-2');
         $poll = $recorded($t);
         checkEq('the rows are loaded and the change is written', [
-            ['count' => 1, 'rowLoads' => 2, 'sizeChecks' => 3], 'Sample sync-up, new room', 'sync-2',
+            ['count' => 1, 'rowLoads' => 2, 'sizeChecks' => 2], 'Sample sync-up, new room', 'sync-2',
             "From Google calendar 'Sample crew': 1 updated",
         ], [
             $poll,

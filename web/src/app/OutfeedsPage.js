@@ -5,6 +5,7 @@ import { useStore, state, toast } from './store.js';
 import { api } from './api.js';
 import { useOwnList, superseded } from './lists.js';
 import { PageShell, EmptyState, Skeleton } from './PageShell.js';
+import { focusField } from './focusopen.js';
 
 export function OutfeedsSection() {
   const [feeds, setFeeds] = useState(null);
@@ -77,8 +78,7 @@ export function OutfeedsSection() {
   };
 
   const focusForm = () => {
-    const el = document.querySelector('.bc-mgmt-form input');
-    if (el) el.focus();
+    focusField(document.querySelector('.bc-mgmt-form input'));
   };
 
   return html`<section class="bc-set-section">

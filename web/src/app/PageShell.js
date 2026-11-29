@@ -2,20 +2,27 @@
 // feeds, Filters, Saved views): scrollable page with a centered content
 // column, a breadcrumb-style "Back to calendar" link above the title, and an
 // optional intro note.
+//
+// The top line (the back link and the title) stays in place while the page
+// scrolls (#338), so the way back is one press from anywhere on a long page;
+// once content has scrolled under it, a hairline shows below it.
 
-import { html } from '../../vendor/index.js';
+import { html, useState } from '../../vendor/index.js';
 import { set } from './store.js';
 import { Icon } from '../ui/icons.js';
 
 // back: {label, onClick} for a page inside a page (a Settings section on a
 // phone, 0.8.0); otherwise Back goes to the calendar.
 export function PageShell({ title, note, children, back = null }) {
-  return html`<div class="bc-page">
-    <div class="bc-page-col">
+  const [scrolled, setScrolled] = useState(false);
+  return html`<div class=${'bc-page' + (scrolled ? ' is-scrolled' : '')} onScroll=${(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
+    <div class="bc-page-top"><div class="bc-page-col">
       <button type="button" class="bc-page-back" onClick=${back ? back.onClick : () => set({ route: 'calendar' })}>
         <${Icon} name="arrowLeft" size=${13} /><span>${back ? back.label : 'Back to calendar'}</span>
       </button>
       <h1 class="bc-page-title">${title}</h1>
+    </div></div>
+    <div class="bc-page-col">
       ${note && html`<p class="bc-page-note">${note}</p>`}
       ${children}
     </div>

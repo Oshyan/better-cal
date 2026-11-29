@@ -17,6 +17,7 @@ import { PageShell, EmptyState, Skeleton } from './PageShell.js';
 import { PALETTE } from '../lib/color.js';
 import { fmtSince } from '../lib/since.js';
 import { Icon } from '../ui/icons.js';
+import { focusField } from './focusopen.js';
 import { DEFAULT_FIELDS, filterMatchText, defaultAppliesTo, appliesToOf, actionChip } from '../lib/filterwords.js';
 
 // An AI prompt filter on everything judges every event on every subscribed
@@ -281,8 +282,7 @@ export function FiltersPage() {
   };
 
   const focusForm = () => {
-    const el = document.querySelector('.bc-mgmt-form select');
-    if (el) el.focus();
+    focusField(document.querySelector('.bc-mgmt-form select'));
   };
 
   const evalFailing = ((health && health.rows) || []).find((r) => r.subject === 'job:filter_eval' && r.status === 'failing');

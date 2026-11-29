@@ -47,6 +47,8 @@ import { seriesScopes } from './scopes.js';
 import { timeOf, comparedOne } from './googlechange.js';
 import { fieldNoun, useSeriesLabel } from '../lib/planwords.js';
 import { stepBack } from './historysteps.js';
+import { focusField } from './focusopen.js';
+import { withKeys } from './keycaps.js';
 
 const BYDAY = [['MO', 'Mon'], ['TU', 'Tue'], ['WE', 'Wed'], ['TH', 'Thu'], ['FR', 'Fri'], ['SA', 'Sat'], ['SU', 'Sun']];
 
@@ -585,7 +587,6 @@ export function EditorDrawer() {
     }
     setSubmitSoon(true);
   };
-  const saveKeys = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘ Enter' : 'Ctrl+Enter';
 
   useEffect(() => () => { clearTimeout(nlTimer.current); clearTimeout(flashTimer.current); }, []);
 
@@ -746,12 +747,10 @@ export function EditorDrawer() {
     // A duplicate opens on its date, selected, so typing replaces it.
     if (editor.focus === 'date') {
       const d = panelRef.current && panelRef.current.querySelector('.bc-when-date input');
-      if (d) { d.focus({ preventScroll: true }); try { d.select(); } catch { /* not a text box */ } return; }
+      if (d) { focusField(d, { select: true }); return; }
     }
     const el = panelRef.current && panelRef.current.querySelector(!editor.occ && !editor.restore ? '.bc-nl-input' : '.bc-ed-title');
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    try { el.setSelectionRange(el.value.length, el.value.length); } catch { /* not a text box */ }
+    focusField(el);
   }, [opening, form]); // eslint-disable-line
 
   useEffect(() => {
@@ -1123,7 +1122,7 @@ export function EditorDrawer() {
   return html`<div class="bc-drawer-backdrop" data-layer="" onClick=${(e) => { if (e.target === e.currentTarget) requestClose(); }}>
     <form class="bc-drawer bc-editor" ref=${panelRef} onSubmit=${submit} onKeyDown=${onFormKeyDown} role="dialog" aria-modal="true" aria-label=${(occ ? 'Edit ' : 'New ') + (form.isContainer ? 'trip' : 'event')}>
       <div class="bc-drawer-head">
-        <button type="button" class="bc-icon-btn bc-ed-x" aria-label="Close" onClick=${requestClose}><${Icon} name="close" size=${phoneOpen ? 20 : 15} /></button>
+        <button type="button" class="bc-icon-btn bc-ed-x" aria-label="Close" title=${withKeys('Close', 'escape')} onClick=${requestClose}><${Icon} name="close" size=${phoneOpen ? 20 : 15} /></button>
         <h2>${(occ ? 'Edit ' : 'New ') + (form.isContainer ? 'trip' : 'event')}</h2>
         ${phoneOpen && html`<button type="submit" class="bc-btn bc-btn-primary bc-ed-headsave" disabled=${unsaveable || !!seriesAsk}>${occ ? 'Save' : 'Create'}</button>`}
       </div>
@@ -1374,7 +1373,7 @@ export function EditorDrawer() {
       </div>
 
       <div class="bc-drawer-actions bc-ed-actions">
-        <button type="submit" class="bc-btn bc-btn-primary" disabled=${unsaveable || !!seriesAsk} title=${backwards ? 'The end is before the start' : intervalWrong ? intervalWrong : badTags.length > 0 ? 'A new tag\'s name needs changing first (under Tags)' : (occ ? 'Save' : 'Create') + ' (' + saveKeys + ')'}>${seriesAsk === 'asking' ? 'Working out the plan…' : occ ? 'Save' : 'Create'}</button>
+        <button type="submit" class="bc-btn bc-btn-primary" disabled=${unsaveable || !!seriesAsk} title=${backwards ? 'The end is before the start' : intervalWrong ? intervalWrong : badTags.length > 0 ? 'A new tag\'s name needs changing first (under Tags)' : withKeys(occ ? 'Save' : 'Create', 'editorSave')}>${seriesAsk === 'asking' ? 'Working out the plan…' : occ ? 'Save' : 'Create'}</button>
         <button type="button" class="bc-btn" onClick=${requestClose}>Cancel</button>
         ${googleCalendar(Number(form.calendarId)) && (occ ? occ.recurring && scope !== 'this' : (form.rrule.custom || form.rrule.freq !== 'none'))
           && html`<span class="bc-drawer-note" title="This calendar lives in Google Calendar: a change to a repeating event is sent there and read back, and the calendar here shows what is stored there.">${occ ? 'Saves' : 'Creates'} in Google Calendar</span>`}

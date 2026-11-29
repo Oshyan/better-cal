@@ -65,6 +65,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Trips and Links | Renaming a tag onto a name another tag has merges the two (#134) | choice, built for 1.5.8 | 2026-11-15 |
 | Trips and Links | A tag is offered while an event carries it, read from the links each time (#134) | choice, built for 1.5.8 | 2026-11-15 |
 | Trips and Links | A tag's name that a person types in the app is one the `#` marker can write; the API takes any name (#310) | the owner's choice, built for 1.5.8 | 2026-11-15 |
+| Trips and Links | A question about a trip and its events is asked only when the trip holds events | choice (#337) |   |
 | Quick Add | A date already past this year means next year | choice |   |
 | Quick Add | "At 7" | choice |   |
 | Quick Add | A day range with a time range | choice, with its correction built for 1.5.1 | 2026-11-05 |
@@ -243,6 +244,10 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Moving Through the Calendar | Which plugins get a row in the sidebar's Plugins group | owner's choice (#257) | 2026-11-15 |
 | Moving Through the Calendar | An empty view is one line with its starts inline | choice (#214) | 2026-11-15 |
 | Moving Through the Calendar | The line between weeks in the month view is each day's top edge, one line in three colours | owner's choice (2026-11-17) | 2026-11-17 |
+| Moving Through the Calendar | A panel that opens for typing takes the cursor as it opens | choice (#336) |   |
+| Moving Through the Calendar | A page's back link and title stay in place as it scrolls | choice (#338) |   |
+| Moving Through the Calendar | A shortcut is a list of alternatives, each a list of keys held together, drawn and matched from that one shape | choice (#340, #339, #341) |   |
+| Moving Through the Calendar | Undoing a plugin run says what it left | choice (#250, item 13) |   |
 | Search | The limit keeps the first of the exact order | choice | 2026-11-08 |
 | Search | All is Upcoming followed by Past | choice | 2026-11-15 |
 | Search | Search opens on All, every time, with no calendar filter | owner's choice (#304) | 2026-11-15 |

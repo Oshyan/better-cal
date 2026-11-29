@@ -39,6 +39,7 @@ import { onOutsidePress, insideAny, swallowClickOfThisPress, opensEvent } from '
 import { EventSheetBody } from './EventSheetBody.js';
 import { TripSheetBody } from './Trips.js';
 import { stepBack } from './historysteps.js';
+import { withKeys } from './keycaps.js';
 
 // Sheet gestures (phones): movement before a touch counts as a drag or a
 // swipe, and how far a release must travel to change the sheet.
@@ -488,11 +489,13 @@ export function EventPopover() {
       ${mobile && html`<button
         type="button" class="bc-evsheet-grab"
         aria-label=${full ? 'Show less' : 'Show all details'} aria-expanded=${full}
+        title=${full ? 'Show less' : withKeys('Show all details', 'fullDetails')}
         onClick=${() => setFull(!full)}
       ><i></i></button>`}
       ${nav && html`<div class="bc-sheet-nav" role="group" aria-label="Previous and next event this day">
         <button
           type="button" class="bc-icon-btn bc-sheet-chev" aria-label="Previous event this day"
+          title=${withKeys('Previous event this day', 'detailPrev')}
           disabled=${nav.index <= 0} onClick=${() => goSheet(nav.index - 1)}
         ><${Icon} name="chevronLeft" size=${20} /></button>
         <span class="bc-sheet-where">
@@ -501,9 +504,10 @@ export function EventPopover() {
         </span>
         <button
           type="button" class="bc-icon-btn bc-sheet-chev" aria-label="Next event this day"
+          title=${withKeys('Next event this day', 'detailNext')}
           disabled=${nav.index < 0 || nav.index >= nav.list.length - 1} onClick=${() => goSheet(nav.index + 1)}
         ><${Icon} name="chevronRight" size=${20} /></button>
-        ${!mobile && html`<button type="button" class="bc-icon-btn bc-sheet-chev" aria-label="Close" title="Close (Esc)" onClick=${() => set({ popover: null })}><${Icon} name="close" size=${18} /></button>`}
+        ${!mobile && html`<button type="button" class="bc-icon-btn bc-sheet-chev" aria-label="Close" title=${withKeys('Close', 'escape')} onClick=${() => set({ popover: null })}><${Icon} name="close" size=${18} /></button>`}
       </div>`}
     </div>
     ${occ.isContainer

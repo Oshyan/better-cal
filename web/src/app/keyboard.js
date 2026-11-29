@@ -10,15 +10,22 @@ import {
   enterReschedule, deleteEvent, stepPopoverSameDay, toggleRel, applyDefaultView, editFromView,
   toggleFitRows,
 } from './actions.js';
-import { HOTKEYS } from './hotkeys.js';
+import { HOTKEYS, MODIFIERS } from './hotkeys.js';
 import { isMobile } from '../ui/DayExpand.js';
 import { openLayers } from '../ui/outside.js';
 
+// Whether focus is in something that reads typed keys: a text box, a list
+// (its letters pick an option), a slider or radio (its arrows), an editor.
+// A checkbox or a button reads only Space and Enter, which no shortcut uses,
+// so focus left on one (a calendar's checkbox in the sidebar, after showing
+// it) does not stop the shortcuts (#341).
+const KEYLESS_INPUTS = ['checkbox', 'button', 'submit', 'reset', 'image', 'color', 'file'];
 function isTyping() {
   const el = document.activeElement;
   if (!el) return false;
   const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  if (tag === 'INPUT') return !KEYLESS_INPUTS.includes(String(el.type || el.getAttribute('type') || 'text').toLowerCase());
+  return tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
 }
 
 // The occurrence the open panel or sheet is showing, if any.
@@ -128,6 +135,32 @@ function selectOpen() {
   try { return !!document.querySelector('select:open'); } catch { return false; } // :open unknown: no open lists to protect
 }
 
+// Whether a key press is one of a table entry's combinations (#341): the key
+// itself, a letter whatever its case (Caps Lock), and exactly the modifiers
+// the combination holds. Shift is compared for a letter only, where it is
+// what makes H not h; a symbol (?, /, [) already says which character came,
+// with or without the Shift a keyboard layout needed to type it. A
+// combination of modifiers alone (Alt held while dragging) binds nothing here.
+const isLetter = (k) => k.length === 1 && k.toLowerCase() !== k.toUpperCase();
+export function pressMatches(combo, e) {
+  const key = combo.find((k) => !MODIFIERS.includes(k));
+  if (!key || typeof e.key !== 'string') return false;
+  const letter = isLetter(key);
+  if (letter ? e.key.toLowerCase() !== key.toLowerCase() : e.key !== key) return false;
+  if (combo.includes('Mod') !== !!(e.metaKey || e.ctrlKey)) return false;
+  if (combo.includes('Alt') !== !!e.altKey) return false;
+  return !letter || combo.includes('Shift') === !!e.shiftKey;
+}
+
+// The entry and the combination a press is, if any.
+export function pressedEntry(e) {
+  for (const entry of HOTKEYS) {
+    const combo = entry.combos.find((c) => pressMatches(c, e));
+    if (combo) return { entry, combo };
+  }
+  return null;
+}
+
 export function installKeyboard() {
   const onKey = (e) => {
     if (e.key === 'Escape') {
@@ -140,19 +173,14 @@ export function installKeyboard() {
     // A control that already used the key (the sidebar's resize edge takes
     // the arrows) keeps it: no shortcut runs on top.
     if (e.defaultPrevented) return;
-    // Cmd/Ctrl bindings, and unlike every other one they must work while
-    // typing — that is the point of a palette. Checked before both guards.
-    if ((e.metaKey || e.ctrlKey) && !e.altKey) {
-      const mod = HOTKEYS.find((h) => h.mod && h.keys.includes(e.key.toLowerCase()));
-      const runMod = mod && shortcutActs(mod.id) && handlers[mod.id];
-      if (runMod && runMod(e) !== false) e.preventDefault();
-      return;
-    }
-    if (isTyping() || e.altKey) return;
-    const entry = HOTKEYS.find((h) => !h.mod && h.keys.includes(e.key));
-    if (!entry || !shortcutActs(entry.id)) return;
-    const run = handlers[entry.id];
-    if (!run) return;
+    const hit = pressedEntry(e);
+    if (!hit) return;
+    // Cmd/Ctrl combinations, unlike every other one, work while typing: that
+    // is the point of a palette.
+    if (!hit.combo.includes('Mod') && isTyping()) return;
+    if (!shortcutActs(hit.entry.id)) return;
+    const run = handlers[hit.entry.id];
+    if (!run) return; // shown in the sheet, handled where it applies (the editor, a drag)
     if (run(e) !== false) e.preventDefault();
   };
   window.addEventListener('keydown', onKey);

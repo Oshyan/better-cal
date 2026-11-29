@@ -12,7 +12,7 @@ import { hiddenDayCounts } from '../lib/relfilter.js';
 import {
   moveEvent, resizeEvent, seriesDrop, sendFeedback, exitReschedule, setRelationship, showAllRel,
   jumpToDate, openDetail, effectiveOverviewMode,
-  moveAvailabilitySpan, moveTrip, moveEventToCalendar, linkPersonToEvent, attachToTrip,
+  moveAvailabilitySpan, moveEventToCalendar, linkPersonToEvent, attachToTrip,
   resizeAvailabilitySpanDays, copyEventAt, copyEventTo, toggleFitRows, hereKey } from './actions.js';
 import { groupOccurrences, itemMatchesFilter } from '../ui/grouping.js';
 import { collapseDuplicates } from '../ui/duplicates.js';
@@ -76,6 +76,7 @@ import { lookForUpdate } from './appversion.js';
 import { badgeSettingChanged, clearBadge } from './badge.js';
 import { reloadIfReady } from './drafts.js';
 import { scopeDropChoice } from './scopes.js';
+import { moveTripAsking } from './Trips.js';
 
 // An empty Agenda's starts (#214): the ways a calendar fills.
 const AGENDA_STARTS = [
@@ -622,22 +623,9 @@ export function App() {
   // Drag-and-drop drop handlers (Wave 11). All of them route through actions
   // that toast with undo; the trip move asks first because silently dragging
   // every linked event along is sometimes right and sometimes very wrong.
+  // The question is asked only when the trip holds events (#337, Trips.js).
   const onMoveSpan = useCallback(({ spanId, deltaDays }) => { moveAvailabilitySpan(spanId, deltaDays); }, []);
-  const onMoveTrip = useCallback(({ occ, deltaDays, at }) => {
-    set({
-      dropChoice: {
-        x: at.x,
-        y: at.y,
-        title: 'Move "' + (occ.title || 'trip') + '"',
-        options: [
-          { label: 'Trip only', value: 'only' },
-          { label: 'Trip + events', value: 'members' },
-          { label: 'Cancel', value: null },
-        ],
-        cb: (v) => { if (v) moveTrip(occ, deltaDays, v === 'members'); },
-      },
-    });
-  }, []);
+  const onMoveTrip = useCallback((drop) => { moveTripAsking(drop); }, []);
   const onDropToTrip = useCallback((occ, tripOcc) => { attachToTrip(tripOcc, occ); }, []);
 
   // The scope chip at a drop point, for a drop onto a calendar or of a

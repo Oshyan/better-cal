@@ -15,6 +15,8 @@ import {
 import { trapFocus } from '../ui/DayExpand.js';
 import { Icon } from '../ui/icons.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
+import { focusOnOpen } from './focusopen.js';
+import { withKeys } from './keycaps.js';
 
 // onDone runs after a view is applied (or the pending choice resolves).
 export function useSavedViewPicker(onDone) {
@@ -114,7 +116,7 @@ export function ViewSwitcher() {
       <span class="bc-views-caret" aria-hidden="true"><${Icon} name="chevronDown" size=${12} /></span>
     </button>
     ${open && html`<div class="bc-views-pop" data-layer="" ref=${panelRef} role="dialog" aria-label="Saved views">
-      <button type="button" class="bc-views-item bc-views-default" title="Month, today, no filters (0). Mark a saved view as default in Manage views." onClick=${picker.selectDefault}>
+      <button type="button" class="bc-views-item bc-views-default" title=${withKeys('Month, today, no filters', 'defaultView') + '. Mark a saved view as default in Manage views.'} onClick=${picker.selectDefault}>
         <span class="bc-views-label">Default view${picker.defaultView ? ': ' + picker.defaultView.name : ''}</span>
         <kbd class="bc-ov-key">0</kbd>
       </button>
@@ -139,7 +141,7 @@ export function ViewSwitcher() {
       <div class="bc-views-sep"></div>
       ${saving
         ? html`<form class="bc-views-saveform" onSubmit=${submitSaveAs}>
-            <input value=${name} placeholder="View name" autofocus onInput=${(e) => setName(e.target.value)} aria-label="View name" />
+            <input value=${name} placeholder="View name" ref=${focusOnOpen} onInput=${(e) => setName(e.target.value)} aria-label="View name" />
             <button type="submit" class="bc-btn bc-btn-primary" disabled=${!name.trim()}>Save</button>
           </form>`
         : html`<button type="button" class="bc-views-item" onClick=${() => setSaving(true)}>Save current as...</button>`}

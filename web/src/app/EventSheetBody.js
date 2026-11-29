@@ -27,6 +27,7 @@ import { meetingLinkInText, safeWebUrl } from '../lib/urls.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
 import { copiesOf, copyId } from '../ui/duplicates.js';
 import { askConfirm } from './ConfirmDialog.js';
+import { withKeys } from './keycaps.js';
 
 // Video meetings: the link is a Join button, not an address. The providers
 // are shared with the server's push notifications (lib/patterns.js).
@@ -221,7 +222,7 @@ function MoreMenu({ occ, cal, isFeed, onClose, onDelete, onCopy, phone = false, 
   const canDuplicate = !isFeed && cal && cal.editable;
   const ref = useRef(null);
   useEffect(() => onOutsidePress(insideAny(ref), onClose), []); // eslint-disable-line
-  const item = (icon, label, fn, cls = '', note = null, chosen = false) => html`<button type="button" role=${chosen ? 'menuitemradio' : 'menuitem'} aria-checked=${chosen ? 'true' : undefined} disabled=${chosen} class=${'bc-es-mi ' + cls + (chosen ? ' is-on' : '')} onClick=${() => { onClose(); fn(); }}>
+  const item = (icon, label, fn, cls = '', note = null, chosen = false, hotkey = null) => html`<button type="button" role=${chosen ? 'menuitemradio' : 'menuitem'} aria-checked=${chosen ? 'true' : undefined} disabled=${chosen} class=${'bc-es-mi ' + cls + (chosen ? ' is-on' : '')} title=${hotkey ? withKeys(label, hotkey) : undefined} onClick=${() => { onClose(); fn(); }}>
     ${typeof icon === 'string' ? html`<${Icon} name=${icon} size=${18} />` : icon}<span>${label}</span>${note && html`<small>${note}</small>`}
   </button>`;
   const context = cal && cal.role === 'context';
@@ -230,7 +231,7 @@ function MoreMenu({ occ, cal, isFeed, onClose, onDelete, onCopy, phone = false, 
   const sourceUrl = safeWebUrl(occ.url);
   const host = sourceUrl ? sourceHost(sourceUrl) : '';
   return html`<div class=${'bc-es-menu' + (phone ? ' is-phone' : '')} role="menu" ref=${ref}>
-    ${phone && (!isFeed || (cal && cal.reschedulable)) && onMove && item('reschedule', 'Move to another time', onMove)}
+    ${phone && (!isFeed || (cal && cal.reschedulable)) && onMove && item('reschedule', 'Move to another time', onMove, '', null, false, 'reschedule')}
     ${phone && isFeed && !context && !(cal && cal.kind === 'plugin') && item(html`<${ThumbIcon} dir="up" size=${18} />`, 'More like this', () => sendFeedback(occ, 'up'), '', occ.feedback === 'up' ? 'Chosen' : null, occ.feedback === 'up')}
     ${phone && isFeed && !context && !(cal && cal.kind === 'plugin') && item(html`<${ThumbIcon} dir="down" size=${18} />`, 'Less like this', () => sendFeedback(occ, 'down'), '', occ.feedback === 'down' ? 'Chosen' : null, occ.feedback === 'down')}
     ${canDuplicate && item('plus', 'Duplicate', () => duplicateEvent(occ), '', 'then set its date')}
@@ -244,7 +245,7 @@ function MoreMenu({ occ, cal, isFeed, onClose, onDelete, onCopy, phone = false, 
       ${item('arrowUpRight', host ? 'Open on ' + host : 'Open the source page', () => window.open(sourceUrl, '_blank', 'noopener'), '', 'new tab')}
       ${item('link', host ? 'Copy the ' + host + ' link' : 'Copy the source link', () => copyText(sourceUrl, host ? host + ' link' : 'Source link'))}`}
     ${!isFeed && html`<hr />`}
-    ${!isFeed && item('trash', 'Delete…', onDelete, 'is-danger', occ.recurring ? 'asks which ones' : null)}
+    ${!isFeed && item('trash', 'Delete…', onDelete, 'is-danger', occ.recurring ? 'asks which ones' : null, false, 'deleteEvent')}
   </div>`;
 }
 
@@ -334,7 +335,7 @@ export function EventSheetBody({ occ, cal, isFeed, full, panel = false, onFull, 
   // Copy to lives in More: it is rare, and a bare copy icon read as Duplicate.
   const tool = (icon, label, onClick, extra = {}) => html`<button
     type="button" class=${'bc-es-tool' + (extra.word ? '' : ' is-icon') + (extra.on ? ' is-on' : '')}
-    aria-label=${label} title=${extra.word ? undefined : label} aria-expanded=${extra.expanded} aria-haspopup=${extra.popup}
+    aria-label=${label} title=${extra.hotkey ? withKeys(label, extra.hotkey) : extra.word ? undefined : label} aria-expanded=${extra.expanded} aria-haspopup=${extra.popup}
     aria-pressed=${extra.pressed} disabled=${extra.pressed === true}
     onClick=${onClick}
   >${icon}${extra.word ? label : ''}</button>`;
@@ -344,14 +345,14 @@ export function EventSheetBody({ occ, cal, isFeed, full, panel = false, onFull, 
   // a command), and everything rarer lives in More, which opens from the
   // bottom edge under the thumb.
   const titleActs = !panel && html`<span class="bc-es-titleacts" role="toolbar" aria-label="Event actions">
-      ${!isFeed && tool(html`<${Icon} name="pencil" size=${18} />`, 'Edit', openEdit)}
+      ${!isFeed && tool(html`<${Icon} name="pencil" size=${18} />`, 'Edit', openEdit, { hotkey: 'editEvent' })}
       ${tool(html`<${Icon} name="more" size=${19} />`, 'More', () => setMoreOpen(!moreOpen), { on: moreOpen, expanded: moreOpen, popup: 'menu' })}
     </span>`;
 
   const tools = html`<div class="bc-es-tools" role="toolbar" aria-label="Event actions">
       <span class="bc-es-tools-acts">
-        ${!isFeed && tool(html`<${Icon} name="pencil" size=${15} />`, 'Edit', openEdit, { word: true })}
-        ${(!isFeed || (cal && cal.reschedulable)) && tool(html`<${Icon} name="reschedule" size=${15} />`, 'Move', openMove, { word: true })}
+        ${!isFeed && tool(html`<${Icon} name="pencil" size=${15} />`, 'Edit', openEdit, { word: true, hotkey: 'editEvent' })}
+        ${(!isFeed || (cal && cal.reschedulable)) && tool(html`<${Icon} name="reschedule" size=${15} />`, 'Move', openMove, { word: true, hotkey: 'reschedule' })}
         ${isFeed && !context && !(cal && cal.kind === 'plugin') && tool(html`<${ThumbIcon} dir="up" size=${16} />`, 'More like this', () => sendFeedback(occ, 'up'), { on: occ.feedback === 'up', pressed: occ.feedback === 'up' })}
         ${isFeed && !context && !(cal && cal.kind === 'plugin') && tool(html`<${ThumbIcon} dir="down" size=${16} />`, 'Less like this', () => sendFeedback(occ, 'down'), { on: occ.feedback === 'down', pressed: occ.feedback === 'down' })}
         ${tool(html`<${Icon} name="more" size=${16} />`, 'More', () => setMoreOpen(!moreOpen), { on: moreOpen, expanded: moreOpen, popup: 'menu' })}

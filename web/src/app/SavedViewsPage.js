@@ -7,6 +7,8 @@ import { applySavedView, updateSavedView, deleteSavedView, saveSetting } from '.
 import { relFilterLabel } from './Toolbar.js';
 import { showRelFromConfig } from '../lib/relfilter.js';
 import { PageShell, EmptyState } from './PageShell.js';
+import { focusOnOpen } from './focusopen.js';
+import { withKeys } from './keycaps.js';
 
 const VIEW_TYPE_LABELS = {
   month: 'Month', weeks3: '3 weeks', weeks2: '2 weeks',
@@ -52,14 +54,14 @@ export function SavedViewsPage() {
       ${savedViews.map((v) => html`<div key=${v.id} class="bc-card">
         ${editingId === v.id
           ? html`<form class="bc-views-saveform" onSubmit=${(e) => submitRename(v, e)}>
-              <input value=${name} autofocus onInput=${(e) => setName(e.target.value)} aria-label="View name" />
+              <input value=${name} ref=${focusOnOpen} onInput=${(e) => setName(e.target.value)} aria-label="View name" />
               <button type="submit" class="bc-btn bc-btn-primary">Save</button>
               <button type="button" class="bc-btn" onClick=${() => setEditingId(null)}>Cancel</button>
             </form>`
           : html`<div class="bc-card-main">
               <div class="bc-card-badges">
                 <strong class="bc-card-title">${v.name}</strong>
-                ${v.id === defaultViewId && html`<span class="bc-badge is-accent" title="What Default view (0) applies">default</span>`}
+                ${v.id === defaultViewId && html`<span class="bc-badge is-accent" title=${'What ' + withKeys('Default view', 'defaultView') + ' applies'}>default</span>`}
                 ${summarize(v).map((p, i) => html`<span key=${i} class="bc-badge">${p}</span>`)}
               </div>
             </div>`}
@@ -67,8 +69,8 @@ export function SavedViewsPage() {
           <button type="button" class="bc-btn bc-btn-primary" onClick=${() => { applySavedView(v); set({ route: 'calendar' }); }}>Apply</button>
           <button type="button" class="bc-btn" onClick=${() => startRename(v)}>Rename</button>
           ${v.id === defaultViewId
-            ? html`<button type="button" class="bc-btn" title="Default view (0) goes back to month, today, no filters" onClick=${() => saveSetting('defaultViewId', null)}>Clear default</button>`
-            : html`<button type="button" class="bc-btn" title="Default view (0) applies this view" onClick=${() => saveSetting('defaultViewId', v.id)}>Make default</button>`}
+            ? html`<button type="button" class="bc-btn" title=${withKeys('Default view', 'defaultView') + ' goes back to month, today, no filters'} onClick=${() => saveSetting('defaultViewId', null)}>Clear default</button>`
+            : html`<button type="button" class="bc-btn" title=${withKeys('Default view', 'defaultView') + ' applies this view'} onClick=${() => saveSetting('defaultViewId', v.id)}>Make default</button>`}
           <button type="button" class="bc-btn bc-btn-danger" onClick=${() => deleteSavedView(v)}>Delete</button>
         </div>
       </div>`)}

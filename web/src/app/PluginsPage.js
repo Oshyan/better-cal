@@ -12,6 +12,29 @@ import { Icon } from '../ui/icons.js';
 import { SchemaForm } from './SchemaForm.js';
 import { OwnCalendarsList } from './OwnCalendar.js';
 
+// What undoing a run did, as a person would say it (#250): every change
+// undone, or how many were, and then what was left: changes kept as they are
+// with the reason the first one gave (a trip rule, a change made at Google
+// since), and changes with nothing to undo (already undone, or recorded in
+// Activity only).
+// The counts come from the answer, {undone, skipped, refused}.
+export function runUndoWords(r) {
+  const undone = (r && r.undone) || 0;
+  const skipped = (r && r.skipped) || 0;
+  const refused = (r && r.refused) || [];
+  if (!skipped && !refused.length) return 'Run undone';
+  const changes = (n) => n + (n === 1 ? ' change' : ' changes');
+  const parts = [undone ? 'Undid ' + changes(undone) + ' of this run.' : 'Nothing in this run was undone.'];
+  if (refused.length) {
+    const first = String(refused[0].message || '').trim().replace(/\.$/, '');
+    parts.push(refused.length === 1
+      ? '1 change was kept as it is' + (first ? ': ' + first : '') + '.'
+      : changes(refused.length) + ' were kept as they are' + (first ? '; the first: ' + first : '') + '.');
+  }
+  if (skipped) parts.push(changes(skipped) + (skipped === 1 ? ' was' : ' were') + " already undone or can't be undone.");
+  return parts.join(' ');
+}
+
 async function reloadPlugins() {
   const d = await api('/plugins');
   set({ plugins: d.plugins || [], pluginSeq: state.pluginSeq + 1 });
@@ -180,8 +203,12 @@ function PluginRow({ p }) {
         title=${'Reverse all ' + lr.undoableMutations + ' change(s) this run made'}
         onClick=${() => act(
           // A run's undo can have changed any calendar or event record.
-          async () => { await api('/plugins/runs/' + lr.runId + '/undo', { method: 'POST' }); await afterUndo(); },
-          'Run undone',
+          async () => {
+            const r = await api('/plugins/runs/' + lr.runId + '/undo', { method: 'POST' });
+            await afterUndo();
+            const left = (r && ((r.refused || []).length || r.skipped)) || 0;
+            toast(runUndoWords(r), left ? { duration: 12000, error: !(r && r.undone) } : {});
+          },
         )}
       >Undo this run (${lr.undoableMutations})</button>`}
       <span class="bc-plugin-counts">

@@ -42,6 +42,7 @@ import { startPointerDrag, cloneAsGhost, externalDropTarget, setDropRowHighlight
 import { normalizeDayRange, dayRangeDraft } from '../lib/quickcreate.js';
 import { setGlideActive, glideDistance, samePlace } from '../lib/glide.js';
 import { foldedMarks } from '../lib/filtermarks.js';
+import { withKeys } from '../app/keycaps.js';
 
 const WEEK_SPAN = 522; // weeks either side of today (~10 years)
 const CHIP_ROW = 22;   // px per chip/bar lane
@@ -968,7 +969,7 @@ export function MonthGrid({
       <div class="bc-month-head-gutter">${onToggleFit && !mobile && columns === 7 && !fixedRows && html`<button
         type="button" class=${'bc-fit-toggle' + (geo.fit ? ' is-on' : '')} aria-pressed=${geo.fit}
         aria-label="Rows fit their days"
-        title=${geo.fit ? 'Rows fit their days. Click for rows all the same height (Shift+H)' : 'Rows all the same height. Click to fit each row to its days (Shift+H)'}
+        title=${withKeys(geo.fit ? 'Rows fit their days. Click for rows all the same height' : 'Rows all the same height. Click to fit each row to its days', 'fitRows')}
         onClick=${onToggleFit}
       ><${Icon} name="rowsFit" size=${18} /></button>`}</div>
       ${weekdayNames().map((w) => html`<div key=${w} class="bc-month-head-day">${w}</div>`)}

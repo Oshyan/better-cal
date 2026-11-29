@@ -2125,7 +2125,10 @@ body.bc-dragging * { cursor: grabbing !important; }
 .bc-palette-lead { flex: none; width: 17px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg-muted); }
 .bc-palette-label { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bc-palette-hint { flex: none; color: var(--fg-muted); font-size: 11.5px; }
-.bc-palette-keys { margin-left: auto; display: inline-flex; gap: 3px; flex: none; }
+.bc-palette-keys { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; flex: none; }
+/* Between key caps (keycaps.js KeyCaps): / between alternatives, + between
+   keys held together, in both the palette and the sheet. */
+.bc-keys-sep { color: var(--fg-muted); font-size: 11px; }
 .bc-palette-keys kbd {
   font-family: var(--mono); font-size: 11px; line-height: 17px;
   background: var(--bg-inset); border: 1px solid var(--border-strong);
@@ -2155,7 +2158,7 @@ body.bc-dragging * { cursor: grabbing !important; }
   border-bottom: 1px solid var(--border); padding-bottom: 3px;
 }
 .bc-sc-row { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
-.bc-sc-keys { display: inline-flex; gap: 3px; min-width: 58px; flex: none; }
+.bc-sc-keys { display: inline-flex; align-items: center; gap: 3px; min-width: 58px; flex: none; }
 .bc-sc-keys kbd {
   font-family: var(--mono); font-size: 11px; line-height: 17px;
   background: var(--bg-inset); border: 1px solid var(--border-strong);
@@ -2219,8 +2222,19 @@ body.bc-dragging * { cursor: grabbing !important; }
    last row, so it can scroll clear of them, and as scroll padding, so an
    inline confirm revealed as it opens (PageShell.js, revealConfirm) stops
    above them. */
-.bc-page { --toast-room: 64px; flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px calc(32px + var(--toast-room)); scroll-padding-bottom: var(--toast-room); }
+.bc-page { --toast-room: 64px; --page-top-room: 72px; flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 24px calc(32px + var(--toast-room)); scroll-padding-top: var(--page-top-room); scroll-padding-bottom: var(--toast-room); }
 .bc-page-col { max-width: 680px; margin: 0 auto; }
+/* The top line (back link and title) stays in place as the page scrolls
+   (#338). The page's own top padding scrolls away, so once stuck it sits
+   close to the edge; the full-width band carries the background, and a
+   hairline shows once content has scrolled under it. --page-top-room, at
+   least its height, keeps an inline confirm revealed as it opens clear of it. */
+.bc-page-top {
+  position: sticky; top: 0; z-index: 5;
+  margin: 0 -24px; padding: 8px 24px;
+  background: var(--bg); border-bottom: 1px solid transparent;
+}
+.bc-page.is-scrolled .bc-page-top { border-bottom-color: var(--border); }
 /* Breadcrumb-style back link: above the title, link-colored with a left
    arrow, so it never reads as an action button. */
 .bc-page-back {
@@ -2232,7 +2246,7 @@ body.bc-dragging * { cursor: grabbing !important; }
 .bc-page-back:hover { text-decoration: underline; }
 .bc-page-back svg { flex: none; }
 .bc-page-title { margin: 0; font-size: 20px; }
-.bc-page-note { color: var(--fg-muted); margin: 8px 0 18px; }
+.bc-page-note { color: var(--fg-muted); margin: 0 0 18px; }
 
 /* Labeled create/edit forms on the management pages. */
 .bc-mgmt-form {
@@ -3811,7 +3825,7 @@ button.bc-review-title { color: var(--fg); padding: 0; }
    the choices sit beside the message or under it is one rule at every width
    (.bc-toast-acts; Toasts.js fitToast). */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) and (max-width: 1000px) {
-  .bc-page { --toast-room: 84px; }
+  .bc-page { --toast-room: 84px; --page-top-room: 96px; }
   .bc-toasts { left: 12px; right: 12px; transform: none; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .bc-toast { max-width: 100%; }
 }

@@ -5545,7 +5545,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
   };
   const v = planView(choir, ctx());
   eq('series panel: the title states the action and the scope; the series on its calendar under it', [v.title, v.series], ['Move all events', "'Choir' on Sample"]);
-  eq('series panel: CHANGE names only what changes, the rest as context, the end part of it', v.change, 'Moves from Tuesday to Wednesday each week, at 7:00 PM, with no end, as before.');
+  eq('series panel: CHANGE names only what changes, the rest as context, the end part of it', v.change, 'Events move from Tuesday to Wednesday each week, at 7:00 PM, with no end, as before.');
   eq('series panel: COMING UP, three dates and the ellipsis while the series goes on', v.comingUp, 'Wed, Mar 10 · Wed, Mar 17 · Fri, Mar 26 …');
   const zoned = planView({ ...choir, groups: [{ id: 'zone', from: LA, to: 'Europe/Berlin', selected: 'clock', options: [
     { id: 'clock', start: '2027-01-06T19:00:00+01:00', next: [{ start: '2027-03-10T19:00:00+01:00', allDay: false }, { start: '2027-03-12T00:00:00+00:00', allDay: true }] },
@@ -5559,10 +5559,10 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
     from: { rrule: 'FREQ=WEEKLY;BYDAY=TU', start: '2027-01-05T19:00:00-08:00', tz: LA, allDay: false },
     to: { rrule: after, start: startAfter, tz: BERLIN, allDay: false } } }, ctx()).change;
   eq('series panel: a zone change keeping the clock time names both zones', toZone('FREQ=WEEKLY;BYDAY=TU', '2027-01-05T19:00:00+01:00'),
-    'Changes from weekly on Tuesday at 7:00 PM in Los Angeles to weekly on Tuesday at 7:00 PM in Berlin, with no end, as before.');
+    'The repeat changes from weekly on Tuesday at 7:00 PM in Los Angeles to weekly on Tuesday at 7:00 PM in Berlin, with no end, as before.');
   eq('series panel: a zone change keeping the same moment names both zones and the new clock', toZone('FREQ=WEEKLY;BYDAY=WE', '2027-01-06T04:00:00+01:00'),
-    'Changes from weekly on Tuesday at 7:00 PM in Los Angeles to weekly on Wednesday at 4:00 AM in Berlin, with no end, as before.');
-  eq('series panel: AFFECTS, all events with no end, then the changed days with what they have of their own, and the removed', v.affects, 'All events, with no end. 2 were changed earlier (title, location and 1 other), 1 was removed.');
+    'The repeat changes from weekly on Tuesday at 7:00 PM in Los Angeles to weekly on Wednesday at 4:00 AM in Berlin, with no end, as before.');
+  eq('series panel: AFFECTS, all events with no end, then the changed days with what they have of their own, and the removed', v.affects, 'All events, with no end. 2 were changed earlier (title, location and 1 other), of which 1 stays where it is, 1 was removed.');
   // Each class of days the change loses or adds is one sentence under
   // Affects, from its first days and its rate (no end) or its count.
   const classed = (losses, gains) => planView({ ...choir, losses, gains }, ctx()).classes;
@@ -5585,7 +5585,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
   eq('series panel: an ordinary edited day in one sentence, what it has of its own beside its name, nothing it keeps', v.edited[1].line1, "'Rehearsal', with its own title and location, on Tue, Apr 13 moves to Wed, Apr 14.");
   const inTrip = (kept) => planView({ ...choir, days: [{ ...choir.days[0], kept }, choir.days[1], choir.days[2]] }, ctx());
   eq('series panel: a day in a trip says so beside its name, and the trip is no field in the count', [inTrip(['title', 'trip']).edited[1].line1, inTrip(['title', 'location', 'trip']).edited[1].line1, inTrip(['title', 'trip']).affects], [
-    "'Rehearsal', with its own title and in a trip, on Tue, Apr 13 moves to Wed, Apr 14.", "'Rehearsal', with its own title and location and in a trip, on Tue, Apr 13 moves to Wed, Apr 14.", 'All events, with no end. 2 were changed earlier (title and date), 1 was removed.']);
+    "'Rehearsal', with its own title and in a trip, on Tue, Apr 13 moves to Wed, Apr 14.", "'Rehearsal', with its own title and location and in a trip, on Tue, Apr 13 moves to Wed, Apr 14.", 'All events, with no end. 2 were changed earlier (title and date), of which 1 stays where it is, 1 was removed.']);
   eq('series panel: a removed day that moves with the series, in one sentence with its consequence', v.skipped.map((r) => r.line1), ["'Choir' on Tue, Mar 30 was removed earlier, so no event is added on Wed, Mar 31."]);
   eq('series panel: no count, so the button says all events', [v.action, v.canConfirm, v.refused], ['Move all events', true, null]);
   eq('series panel: the commit is the doc\'s', commitPlan(choir, {}), { hash: '9f2c41d07a', choices: { movedDays: 'keep' } });
@@ -5596,9 +5596,9 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
 
   // Every time in the user's setting: 12-hour and 24-hour.
   setTimeFormat('24');
-  eq('series panel: in the 24-hour setting every time is 24-hour', planView(choir, ctx()).change, 'Moves from Tuesday to Wednesday each week, at 19:00, with no end, as before.');
+  eq('series panel: in the 24-hour setting every time is 24-hour', planView(choir, ctx()).change, 'Events move from Tuesday to Wednesday each week, at 19:00, with no end, as before.');
   setTimeFormat('12');
-  eq('series panel: and back in the 12-hour setting, 12-hour', planView(choir, ctx()).change, 'Moves from Tuesday to Wednesday each week, at 7:00 PM, with no end, as before.');
+  eq('series panel: and back in the 12-hour setting, 12-hour', planView(choir, ctx()).change, 'Events move from Tuesday to Wednesday each week, at 7:00 PM, with no end, as before.');
 
   // The bound in the Change sentence and in Affects.
   const bound = (b) => planView({ ...choir, bound: b, counts: { events: b.events, edited: 0, skipped: 0 } }, ctx());
@@ -5612,13 +5612,13 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
   eq('series panel: an UNTIL with no last day is read in its rule\'s zone, never the device\'s', bound({ kind: 'until', until: '20271102T060000Z', events: 13, from: { kind: 'none' } }).change.replace(/^.*7:00 PM, /, ''), 'ending Nov 1.');
   const until = planView({ ...choir, bound: { kind: 'until', events: 13, last: '2028-01-20', from: { kind: 'until', last: '2028-01-20' } }, counts: { events: 13, edited: 11, skipped: 1 }, next: choir.next.slice(0, 3), nextMore: false }, ctx());
   eq('series panel: an end date, its count on Affects and the button, no ellipsis when the series ends with the list', [until.affects, until.action, until.comingUp.endsWith('…')],
-    ['13 events, ending Jan 20, 2028. 11 were changed earlier (title, location and 1 other), 1 was removed.', 'Move 13 events', false]);
+    ['13 events, ending Jan 20, 2028. 11 were changed earlier (title, location and 1 other), of which 1 stays where it is, 1 was removed.', 'Move all events', false]);
   const fieldsOf = (kepts) => planView({ ...choir, counts: { events: null, edited: kepts.length, skipped: 0 }, days: kepts.map((kept, i) => ({ key: 'k' + i, kind: 'edited', outcome: 'moves', kept })) }, ctx()).affects;
   eq('series panel: AFFECTS names the fields, most common first, at most two', [fieldsOf([['title'], ['title']]), fieldsOf([['title', 'location'], ['title']]), fieldsOf([['title', 'location', 'description'], ['title', 'reminders']])], [
     'All events, with no end. 2 were changed earlier (title).', 'All events, with no end. 2 were changed earlier (title and location).', 'All events, with no end. 2 were changed earlier (title, location and 2 others).']);
   eq('series panel: Affects in the singular, a zero part left out', [
     planView({ ...choir, counts: { events: null, edited: 1, skipped: 0 } }, ctx()).affects, planView({ ...choir, counts: { events: null, edited: 0, skipped: 2 } }, ctx()).affects,
-  ], ['All events, with no end. 1 was changed earlier (title, location and 1 other).', 'All events, with no end. 2 were removed.']);
+  ], ['All events, with no end. 1 was changed earlier (title, location and 1 other) and stays where it is.', 'All events, with no end. 2 were removed.']);
   eq('series panel: Affects says nothing more when no day is edited or skipped', planView({ ...choir, counts: { events: null, edited: 0, skipped: 0 } }, ctx()).affects, 'All events, with no end.');
 
   // Readings: "Gym", Wed 10 Mar dragged to Thu 11 Mar.
@@ -5658,7 +5658,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
   eq('series panel: the bound choice says why and asks', [c.readings[0].reason, c.readings[0].options.map((o) => [o.label, o.selected])], [
     'This repeating event is set to 6 events, and the day you moved would fall after the sixth. Keep the end date, or keep the count?',
     [['Keep the end: 10 events, ending Nov 1', true], ['Keep 6 events; the moved day becomes an event of its own', false]]]);
-  eq('series panel: a count names its events on the button', c.action, 'Move 10 events');
+  eq('series panel: a count names its events on the button', c.action, 'Move all events');
   // A count changed from a day on: 8 in the whole repeating event (6 from the split day), or 8 from that day.
   const club = {
     ...cello, rule: rule('FREQ=WEEKLY;BYDAY=TU;COUNT=6', 'FREQ=WEEKLY;BYDAY=TU;COUNT=6', '2027-01-19T10:00:00-08:00', '2027-01-19T10:00:00-08:00'),
@@ -5792,7 +5792,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
 
   // From the scenario set: the clock before a month-end clause, a start that moved, an nth weekday, a choice about several days.
   eq('series panel: the clock goes with the day, before a month-end clause', planView({ ...choir, rule: rule('FREQ=MONTHLY;BYMONTHDAY=31', 'FREQ=MONTHLY;BYMONTHDAY=30', '2027-01-31T18:00:00-08:00', '2027-03-30T18:00:00-07:00') }, ctx()).change,
-    'Moves from the 31st to the 30th each month, at 6:00 PM, skipping months without one, with no end, as before.');
+    'Events move from the 31st to the 30th each month, at 6:00 PM, skipping months without one, with no end, as before.');
   eq('series panel: the same rule starting on another day says where it starts now', planView({ ...choir, rule: rule('FREQ=MONTHLY;BYMONTHDAY=1;COUNT=6', 'FREQ=MONTHLY;BYMONTHDAY=1;COUNT=6', '2027-01-01T16:00:00-08:00', '2027-02-01T16:00:00-08:00'),
     bound: { kind: 'count', count: 6, events: 6, from: { kind: 'count', count: 6 } } }, ctx()).change, 'Starts Mon, Feb 1 (was Fri, Jan 1). Still monthly on the 1st at 4:00 PM, for 6 events, as before.');
   eq('series panel: an nth weekday moved reads as the days people name', labels({ id: 'reading', selected: 'member', options: [{ id: 'member', rrule: 'FREQ=MONTHLY;BYDAY=2WE,3MO' }, { id: 'pattern', rrule: 'FREQ=MONTHLY;BYDAY=1WE,3WE' }] },
@@ -5807,11 +5807,11 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
 
   // The change sentence names only what changes.
   const changeOf = (before, after, sb, sa) => planView({ ...choir, rule: rule(before, after, sb, sa) }, ctx()).change;
-  eq('series panel: only the clock changed', changeOf('FREQ=WEEKLY;BYDAY=MO', 'FREQ=WEEKLY;BYDAY=MO', '2026-11-09T09:00:00-08:00', '2026-11-09T10:00:00-08:00'), 'Moves from 9:00 AM to 10:00 AM every Monday, with no end, as before.');
+  eq('series panel: only the clock changed', changeOf('FREQ=WEEKLY;BYDAY=MO', 'FREQ=WEEKLY;BYDAY=MO', '2026-11-09T09:00:00-08:00', '2026-11-09T10:00:00-08:00'), 'Events move from 9:00 AM to 10:00 AM every Monday, with no end, as before.');
   eq('series panel: nth weekdays changed', changeOf('FREQ=MONTHLY;BYDAY=1MO,3MO', 'FREQ=MONTHLY;BYDAY=2WE,3MO', '2026-11-02T19:00:00-08:00', '2026-11-02T19:00:00-08:00'),
-    'Moves from the first and third Monday to the second Wednesday and third Monday each month, at 7:00 PM, with no end, as before.');
+    'Events move from the first and third Monday to the second Wednesday and third Monday each month, at 7:00 PM, with no end, as before.');
   eq('series panel: a new frequency gives both whole rules', changeOf('FREQ=WEEKLY;BYDAY=TU', 'FREQ=MONTHLY;BYMONTHDAY=15', '2027-01-05T19:00:00-08:00', '2027-01-15T19:00:00-08:00'),
-    'Changes from weekly on Tuesday at 7:00 PM to monthly on the 15th at 7:00 PM, with no end, as before.');
+    'The repeat changes from weekly on Tuesday at 7:00 PM to monthly on the 15th at 7:00 PM, with no end, as before.');
   // A reading's dates run until they differ from the other's; a change to earlier days is said.
   const apart = planView({ ...gym, groups: [{ id: 'reading', selected: 'skip', options: [
     { id: 'skip', rrule: 'FREQ=MONTHLY;BYMONTHDAY=30', dates: ['2027-03-30T18:00:00-07:00', '2027-04-30T18:00:00-07:00', '2027-05-30T18:00:00-07:00'], then: ['2028-01-30T18:00:00-08:00', '2028-03-30T18:00:00-07:00'], earlier: null },
@@ -5925,7 +5925,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
   // date wherever the panel is drawn (1.5.0 review, F4).
   const late = planView(sampleLateClass(), { kind: 'drag', title: 'Sample late class', scope: 'all', refYear: 2027 });
   eq('one zone: the dates and clocks of a New York plan are New York\'s, wherever it is drawn', [late.change, late.edited.map((r) => r.line1)], [
-    'Moves from Tuesday to Wednesday each week, at 1:30 AM, with no end, as before.', ["'Sample late class' on Tue, Jan 12 moves to Wed, Jan 13 at 12:30 AM."]]);
+    'Events move from Tuesday to Wednesday each week, at 1:30 AM, with no end, as before.', ["'Sample late class' on Tue, Jan 12 moves to Wed, Jan 13 at 12:30 AM."]]);
 
   // The zone rule: the plan names its zone, the series' after the change,
   // and null for a series all-day after it; a plan from an older server
@@ -6192,7 +6192,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
         '2 days that were changed earlier are no longer all-day.']);
       eq('verify: a clock that can\'t be said shows as unavailable: notes, the rule and the zone choice, beside the zone\'s name', [notes, rule, zone], [
         ['A clock time is skipped on Sun, Mar 14 in Olympus Mons; its time is unavailable.', 'A clock time happens twice on Sun, Nov 7 in Olympus Mons; its time is unavailable; this is the first, in daylight time.'],
-        ['weekly on Tuesday at time unavailable', 'Changes from weekly on Tuesday at 7:00 PM in Los Angeles to weekly on Tuesday at time unavailable in Olympus Mons, with no end, as before.'],
+        ['weekly on Tuesday at time unavailable', 'The repeat changes from weekly on Tuesday at 7:00 PM in Los Angeles to weekly on Tuesday at time unavailable in Olympus Mons, with no end, as before.'],
         [['Keep the clock time: time unavailable in Olympus Mons', 'Keep the same moment: 7:00 PM in Los Angeles, time unavailable in Olympus Mons']]]);
     }
 
@@ -6269,7 +6269,7 @@ console.log('--- the series change panel, its sentences from the plan\'s data (1
     }));
     eq('verify, all-day plan: the change, coming up, affects, where the edit started and a day\'s choice, with no clock', [whole.change, whole.comingUp, whole.affects, whole.started,
       whole.edited.map((r) => [r.line1, r.choices[0].reason, r.choices[0].options.map((o) => o.label)])], [
-      'Changes from Tuesday to Wednesday each week, ending Mar 31.', 'Wed, Jan 13 · Wed, Jan 13 · Wed, Jan 20 …', '12 events, ending Mar 31. 1 was changed earlier (date), 1 was removed.',
+      'Events move from Tuesday to Wednesday each week, ending Mar 31.', 'Wed, Jan 13 · Wed, Jan 13 · Wed, Jan 20 …', '12 events, ending Mar 31. 1 was changed earlier (date), 1 was removed.',
       "Started from 'Sample practice 6' on Fri, Jan 15.",
       [["'Sample practice' on Tue, Jan 12 was moved earlier to Fri, Jan 15 and moves to Sat, Jan 16.", 'Keep it there, or move it with the rest?', ['Keep it on Fri, Jan 15', 'Move it to Sat, Jan 16']]],
     ]);
@@ -6791,11 +6791,20 @@ console.log('--- series panel: long lists of days fold, and the change sentence 
     ['14 days were changed earlier.', '9 days were removed earlier.', '1 day was removed earlier.']);
   const rule = { from: { rrule: 'FREQ=WEEKLY;BYDAY=WE', start: '2027-01-06T12:00:00-08:00', tz: 'America/Los_Angeles', allDay: false }, to: { rrule: 'FREQ=WEEKLY;BYDAY=TU', start: '2027-01-05T12:00:00-08:00', tz: 'America/Los_Angeles', allDay: false } };
   const planOf = { hash: 'm1', zone: 'America/Los_Angeles', rule, bound: { kind: 'none' }, next: [], days: [], groups: [], refusals: [], notes: [] };
-  eq('change sentence: a drag says it moves, so the two days do not read as a stretch of days',
-    planView(planOf, { kind: 'drag', title: 'Sample class', refYear: 2027 }).change.replace(/\s/g, ' '), 'Moves from Wednesday to Tuesday each week, at 12:00 PM, with no end, as before.');
-  eq('change sentence: any other change says it changes',
+  eq('change sentence: it says what moves, so the two days do not read as a stretch of days',
+    planView(planOf, { kind: 'drag', title: 'Sample class', refYear: 2027 }).change.replace(/\s/g, ' '), 'Events move from Wednesday to Tuesday each week, at 12:00 PM, with no end, as before.');
+  // The number of events counts the days changed earlier; Affects says how many of those stay, from their outcomes.
+  const { affects } = await import('../src/lib/planwords.js');
+  const ed = (outcome) => ({ kind: 'edited', outcome, kept: ['time'] });
+  const aff = (days, r = rule) => affects({ events: 62, edited: days.length, skipped: 0 }, { kind: 'count', count: 62 }, { refYear: 2027 }, days, r).replace(/^[^.]*\. /, '');
+  eq('affects: of the days changed earlier, how many stay where they are, by the choice picked; nothing more when the events do not move',
+    [aff([ed('stays'), ed('stays'), ed('moves')]), aff([ed('stays'), ed('stays')]), aff([ed('moves'), ed('moves')]), aff([ed('stays')], { from: rule.from, to: rule.from })],
+    ['3 were changed earlier (time), of which 2 stay where they are.', '2 were changed earlier (time) and stay where they are.', '2 were changed earlier (time).', '1 was changed earlier (time).']);
+  eq('the button is named for the scope, whatever the count', [planView({ ...planOf, counts: { events: 62, edited: 0, skipped: 0 } }, { kind: 'drag', scope: 'all' }).action, planView(planOf, { kind: 'drag', scope: 'following' }).action],
+    ['Move all events', 'Move this and following']);
+  eq('change sentence: the same words however the change was made',
     [planView(planOf, { kind: 'editor', title: 'Sample class', refYear: 2027 }).change.replace(/\s/g, ' '), changeSentence(rule, { kind: 'none' }).replace(/\s/g, ' ')],
-    ['Changes from Wednesday to Tuesday each week, at 12:00 PM, with no end, as before.', 'Changes from Wednesday to Tuesday each week, at 12:00 PM, with no end, as before.']);
+    ['Events move from Wednesday to Tuesday each week, at 12:00 PM, with no end, as before.', 'Events move from Wednesday to Tuesday each week, at 12:00 PM, with no end, as before.']);
 }
 
 console.log('--- 1.5.1: adoption readings, typed values, one field table, quick add\'s other reading ---');

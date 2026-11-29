@@ -121,8 +121,7 @@ const dayNumber = (key) => (key ? Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 
 export function planView(plan, ctx = {}) {
   const verb = W.verbOf(ctx.kind, ctx.edits || []);
   const title = W.titleWords(verb, ctx.scope);
-  const opts = { refYear: ctx.refYear, tz: planZone(plan), dayTz: dayZone(plan), series: ctx.title || '', newTitle: ctx.newTitle || '',
-    lead: verb === 'Move' ? 'Moves' : 'Changes' };
+  const opts = { refYear: ctx.refYear, tz: planZone(plan), dayTz: dayZone(plan), series: ctx.title || '', newTitle: ctx.newTitle || '' };
   const view = {
     heading: title + (ctx.title ? ' · ' + ctx.title : ''),
     title,
@@ -278,7 +277,6 @@ export function planView(plan, ctx = {}) {
     ...skippedChoices,
   ];
   view.notes = (plan.notes || []).map((n) => W.noteWords(n, opts)).filter(Boolean);
-  view.action = W.actionWords(verb, view.count, ctx.scope);
   const everyGroup = (plan.groups || []).every((g) => picked[g.id] != null);
   view.canConfirm = !view.refused && everyGroup && (!!plan.hash || !!plan.whole);
   return view;

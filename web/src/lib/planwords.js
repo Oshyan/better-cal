@@ -160,10 +160,10 @@ export function changeSentence(rule, bound, opts = {}) {
     const starts = fromDay && toDay && fromDay !== toDay ? 'Starts ' + fmtDay(toDay, opts) + ' (was ' + fmtDay(fromDay, { ...opts, prev: toDay }) + '). ' : '';
     return starts + 'Still ' + from + ', ' + end + '.';
   }
-  // The sentence says what it is: "Moves from Wednesday to Tuesday each
-  // week". Begun with "From", "From Wednesday to Tuesday each week" read as
-  // a stretch of days, Wednesday through Tuesday.
-  const lead = (opts.lead || 'Changes') + ' from ';
+  // The sentence has a subject and a verb: "Events move from Wednesday to
+  // Tuesday each week". Begun with "From", it read as a stretch of days,
+  // Wednesday through Tuesday; begun with "Moves from", it did not say what moves.
+  const lead = 'Events move from ';
   // Only what changes, with the rest as context, while the frequency stays.
   const a = ruleShape(rule.from), b = ruleShape(rule.to);
   if (a && b && a.period === b.period && a.clause === b.clause && a.zone === b.zone) {
@@ -171,8 +171,8 @@ export function changeSentence(rule, bound, opts = {}) {
     if (a.clock === b.clock) return lead + a.days + ' to ' + b.days + ' ' + a.period + (b.clock ? ', at ' + b.clock : '') + b.clause + ', ' + end + '.';
     return lead + a.days + ' at ' + a.clock + ' to ' + b.days + ' at ' + b.clock + ' ' + a.period + b.clause + ', ' + end + '.';
   }
-  // Both whole rules (another frequency, another zone): a change, whatever made it.
-  return 'Changes from ' + from + ' to ' + to + ', ' + end + '.';
+  // Both whole rules (another frequency, another zone): it is the repeat that changes.
+  return 'The repeat changes from ' + from + ' to ' + to + ', ' + end + '.';
 }
 
 // A rule's parts for the change sentence: its days ("Tuesday", "the 31st",
@@ -265,7 +265,18 @@ export function affects(counts, bound, opts = {}, days = [], rule = null) {
     : plural(c.events, 'event', 'events') + (last ? ', ending ' + fmtDay(last, { weekday: false, ...opts }) : '') + '.');
   const was = (n) => (n === 1 ? 'was' : 'were');
   const parts = [];
-  if (c.edited) parts.push(c.edited + ' ' + was(c.edited) + ' changed earlier' + ownFieldsAside(days));
+  if (c.edited) {
+    // The number of events counts the days changed earlier too. When the
+    // change moves the events, say how many of those days stay where they
+    // are, so the number that moves can be read off: from the days'
+    // outcomes, which follow the choice picked.
+    const edited = (days || []).filter((d) => d.kind === 'edited');
+    const stay = edited.filter((d) => d.outcome === 'stays').length;
+    const moving = !!rule && ruleWords(rule.from) !== ruleWords(rule.to);
+    const where = (n) => (n === 1 ? 'stays where it is' : 'stay where they are');
+    const tail = !moving || !stay ? '' : stay >= c.edited ? ' and ' + where(stay) : ', of which ' + stay + ' ' + where(stay);
+    parts.push(c.edited + ' ' + was(c.edited) + ' changed earlier' + ownFieldsAside(days) + tail);
+  }
   if (c.skipped) parts.push(c.skipped + ' ' + was(c.skipped) + ' removed');
   return parts.length ? first + ' ' + parts.join(', ') + '.' : first;
 }
@@ -371,7 +382,6 @@ export const SCOPE_LABELS = { this: 'This event', following: 'This and following
 export const listSummary = (kind, n) => plural(n, 'day was', 'days were') + (kind === 'skipped' ? ' removed earlier.' : ' changed earlier.');
 /** Under a change to this event only: what the rest of the repeating event does. */
 export const ONLY_THIS_NOTE = 'The other days stay as they are.';
-export const actionWords = (verb, count, scope) => (scope === 'following' ? titleWords(verb, scope) : count == null ? verb + ' all events' : verb + ' ' + plural(count, 'event', 'events'));
 export const onlyThisWords = (verb) => verb + ' only this one';
 /** Header line 2: "'Sample practice' on Practice". */
 export const seriesLine = (name, calendar) => quoted(name || 'Untitled event') + (calendar ? ' on ' + calendar : '');

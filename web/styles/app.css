@@ -1261,10 +1261,11 @@ body.bc-drag-copy .bc-drag-ghost::after {
   .bc-sd-block { grid-template-columns: 104px minmax(0, 1fr); }
   .bc-sd-small { min-height: 36px; }
   .bc-sd-scopes .bc-seg-btn { min-height: 36px; padding: 6px 12px; }
-  /* With the scope switch the sheet keeps one height: it grows from the
+  /* With the scope switch the sheet keeps one height, most of the screen
+     (a plan of a long-lived repeating event needs the room): it grows from the
      bottom, so a body that changed height with the scope moved the switch
      out from under the finger. */
-  .bc-sd.bc-sd-over { height: 66vh; height: 66dvh; }
+  .bc-sd.bc-sd-over { height: 85vh; height: 85dvh; max-height: none; }
   .bc-sd-opt { padding: 4px 0; }
   .bc-sd-actions { padding: 8px 14px max(8px, env(safe-area-inset-bottom)); }
   .bc-sd-actions .bc-btn { min-height: 40px; padding: 6px 16px; }

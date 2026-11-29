@@ -277,12 +277,23 @@ final class JobQueue
         return $ids;
     }
 
-    /** Prune finished jobs older than a week. */
-    public function prune(): void
+    /**
+     * How long a finished job is kept, by how it finished: a done one is
+     * read only by the "already queued" check (bc_enqueue_if_stale), whose
+     * longest interval is a day, so a day; a failed one says why something
+     * stopped, and is read by a person, so a week.
+     */
+    public const KEPT = ['done' => 'P1D', 'failed' => 'P7D'];
+
+    /** Prune finished jobs past the time KEPT keeps them. */
+    public function prune(?\DateTimeImmutable $now = null): void
     {
-        $this->db->run(
-            "DELETE FROM jobs WHERE status IN ('done', 'failed') AND updated_at < ?",
-            [Time::toDb(Time::nowUtc()->sub(new \DateInterval('P7D')))]
-        );
+        $now ??= Time::nowUtc();
+        foreach (self::KEPT as $status => $kept) {
+            $this->db->run(
+                'DELETE FROM jobs WHERE status = ? AND updated_at < ?',
+                [$status, Time::toDb($now->sub(new \DateInterval($kept)))]
+            );
+        }
     }
 }

@@ -88,6 +88,60 @@ final class ChangeLog
     }
 
     /**
+     * Drop the journal rows no sync can read (#286): a client holding any
+     * token is told of an object by its newest row at or after that token
+     * (CalendarBackend::getChangesForCalendar keeps the last operation it
+     * reads per object), and every row of an object is older than its
+     * newest, so whenever an older row is at or after a token the newest is
+     * too, and the older one changes nothing a client is told. A row is
+     * dropped when a row of the same calendar and object name comes after
+     * it in the order the reader reads (token, then id); the newest row of
+     * each object stays, so the table is bounded by the number of objects a
+     * calendar has had. Nothing else is touched: no event, no calendar, no
+     * token. Each calendar's rows are read newest first a page at a time on
+     * its (calendar_id, synctoken) index, holding only the names seen; at
+     * most $batch * $batches rows go in a run, a statement per $batch, the
+     * rest left for the next (the worker's daily pass). Returns how many
+     * went.
+     */
+    public static function pruneSuperseded(Db $db, int $batch = 1000, int $batches = 20): int
+    {
+        $batch = max(1, $batch);
+        $room = $batch * max(1, $batches);
+        $gone = 0;
+        $calendars = array_map('intval', array_column($db->all('SELECT DISTINCT calendar_id FROM dav_changes'), 'calendar_id'));
+        foreach ($calendars as $calendarId) {
+            $seen = [];
+            $drop = [];
+            $after = null; // [synctoken, id] of the last row read
+            do {
+                $rows = $db->all(
+                    'SELECT id, uri, synctoken FROM dav_changes WHERE calendar_id = ?'
+                    . ($after === null ? '' : ' AND (synctoken < ? OR (synctoken = ? AND id < ?))')
+                    . ' ORDER BY synctoken DESC, id DESC LIMIT 5000',
+                    $after === null ? [$calendarId] : [$calendarId, $after[0], $after[0], $after[1]]
+                );
+                foreach ($rows as $row) {
+                    if (isset($seen[(string) $row['uri']])) {
+                        $drop[] = (int) $row['id'];
+                    } else {
+                        $seen[(string) $row['uri']] = true;
+                    }
+                    $after = [(int) $row['synctoken'], (int) $row['id']];
+                }
+            } while (count($rows) === 5000 && count($drop) < $room - $gone);
+            foreach (array_chunk(array_slice($drop, 0, $room - $gone), $batch) as $chunk) {
+                [$in, $params] = Db::in($chunk);
+                $gone += $db->run("DELETE FROM dav_changes WHERE calendar_id = ? AND id IN $in", [$calendarId, ...$params])->rowCount();
+            }
+            if ($gone >= $room) {
+                break;
+            }
+        }
+        return $gone;
+    }
+
+    /**
      * A journal row belongs to the transaction of the change it tells
      * about: written in one of its own, it could fail with the change
      * already saved, or commit without it.

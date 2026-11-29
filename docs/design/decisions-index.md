@@ -227,6 +227,16 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | Four server methods with no caller are gone | dead code removed, 2026-11-28 | 2026-11-28 |
 | Sync and Storage | The data corrections from before 1.0 do nothing now | removal of compatibility code, 2026-11-28 | 2026-11-28 |
 | Sync and Storage | The first events request goes out beside the start-up requests (#286, item 4) | choice (1.5.10) | 2026-11-28 |
+| Sync and Storage | A CalDAV calendar-query builds its answer a read per 250 objects and holds it for the request | choice, built |   |
+| Sync and Storage | The window names an edited day's series from the series rows it loaded | choice, built |   |
+| Sync and Storage | The health answer says whether the web server's PHP has OPcache on | choice, built |   |
+| Sync and Storage | Finished jobs are kept a day when done and a week when failed | choice, built |   |
+| Sync and Storage | A routine job is queued only when it can do something here | choice, built |   |
+| Sync and Storage | The jobs table is read by type and creation, and by status and last change | choice, built; migration 084, indexes only |   |
+| Sync and Storage | A failed feed poll is tried again within minutes only for a timeout or a server error | choice, built; changes how a failing feed was chosen to be fetched | 2026-11-17 |
+| Sync and Storage | A Google poll checks the stored calendar's size where it loads the rows | choice, built; changes where a check chosen in 0.9.29 is made |   |
+| Sync and Storage | The CalDAV change journal drops the rows a newer row of their object supersedes | owner's choice of 2026-11-28 (only the sync log; no event is touched), built | 2026-11-28 |
+| Sync and Storage | The window leaves out a series its UNTIL ended before the window, read from the rule's own text | choice, built; no stored change |   |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |

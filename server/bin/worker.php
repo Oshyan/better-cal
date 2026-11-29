@@ -119,7 +119,7 @@ try {
         echo bc_ts() . " job $stalledId reaped: stuck in running, retried or failed\n";
     }
     bc_enqueue_due_polls($db, $queue);
-    bc_enqueue_recurring($db, $queue);
+    bc_enqueue_recurring($db, $queue, $cfg, $geocodeSweep);
 
     while (time() - $started < MAX_RUNTIME_SECONDS) {
         if (BetterCal\Support\Maintenance::active($cfg['app_root'])) {
@@ -308,20 +308,21 @@ try {
                     }
                     break;
                 case 'geocode_sweep':
-                    if ($geocodeSweep->hasCandidates()) {
-                        $r = $geocodeSweep->run();
-                        echo bc_ts() . " geocode_sweep groups={$r['groups']} lookups={$r['lookups']} resolved={$r['resolved']}"
-                            . " unplaced={$r['unplaced']}" . ($r['transient'] ? ' transient=1' : '') . " in {$r['seconds']}s\n";
-                    }
+                    // Queued only with something to place (bc_enqueue_recurring).
+                    $r = $geocodeSweep->run();
+                    echo bc_ts() . " geocode_sweep groups={$r['groups']} lookups={$r['lookups']} resolved={$r['resolved']}"
+                        . " unplaced={$r['unplaced']}" . ($r['transient'] ? ' transient=1' : '') . " in {$r['seconds']}s\n";
                     break;
                 case 'activity_prune':
                     $result = (new BetterCal\Domain\Activity($db))->prune();
                     $modelAdmissions = (new BetterCal\Domain\ModelAdmission($db))->prune();
                     $externalAdmissions = (new BetterCal\Domain\ExternalActionAdmission($db))->prune();
                     $httpCache = BetterCal\Plugin\PluginHost::pruneHttpCache($db);
+                    // The CalDAV journal's rows no sync reads (ChangeLog::pruneSuperseded).
+                    $davChanges = BetterCal\Dav\ChangeLog::pruneSuperseded($db);
                     echo bc_ts() . ' activity_prune cleared=' . $result['snapshotsCleared']
                         . ' deleted=' . $result['deleted'] . ' plugin_rows=' . $result['pluginRowsForgotten'] . ' model_admissions=' . $modelAdmissions
-                        . ' external_action_admissions=' . $externalAdmissions . ' http_cache=' . $httpCache . "\n";
+                        . ' external_action_admissions=' . $externalAdmissions . ' http_cache=' . $httpCache . ' dav_changes=' . $davChanges . "\n";
                     break;
                 case 'update_check':
                     $result = $updates->check(true);
@@ -344,7 +345,10 @@ try {
                 $queue->markDone((int) $job['id']);
                 echo bc_ts() . ' feed_poll skipped: ' . $e->getMessage() . "\n";
             } else {
-                $queue->markFailed($job, $e->getMessage());
+                // A failed feed poll is tried again soon only when the
+                // failure may pass in minutes (Feeds::retriesSoon); otherwise
+                // the calendar's next interval polls it again.
+                $queue->markFailed($job, $e->getMessage(), (string) $job['type'] !== 'feed_poll' || Feeds::retriesSoon($e));
                 if (isset(HEALTH_JOB_LABELS[(string) $job['type']])) {
                     $systemHealth->recordFailure('job:' . $job['type'], 'job', null, HEALTH_JOB_LABELS[(string) $job['type']], $e->getMessage());
                 }
@@ -385,46 +389,54 @@ function bc_enqueue_due_polls(Db $db, JobQueue $queue): void
 }
 
 /**
- * Recurring LLM jobs: hourly rank refresh, nightly prompt-filter catch-up.
- * "Recently created" (any status) gates re-enqueue, so failed runs still
- * respect their own backoff instead of piling up.
+ * The routine jobs, each queued once per its interval and only where it can
+ * do something here (#292): a job whose service this server has not set up,
+ * or which has nothing to work on, is not queued at all. "Recently created"
+ * (any status) gates re-enqueue, so failed runs still respect their own
+ * backoff instead of piling up. Feed polls and plugin jobs are queued by
+ * what is due (bc_enqueue_due_polls, Plugins::dueJobs); a duplicate scan or
+ * a reminder scan continues itself while it has more.
  */
-function bc_enqueue_recurring(Db $db, JobQueue $queue): void
+function bc_enqueue_recurring(Db $db, JobQueue $queue, array $cfg, BetterCal\Domain\GeocodeSweep $geocodeSweep): void
 {
-    bc_enqueue_if_stale($db, $queue, 'rank_events', 'PT1H');
-    bc_enqueue_if_stale($db, $queue, 'filter_eval', 'P1D');
+    $model = static fn(): bool => (new LlmGateway($cfg))->isConfigured();
+    // Ranking and prompt filters ask the model; without one they do nothing.
+    $queue->enqueueIfStale('rank_events', 'PT1H', canRun: $model);
+    $queue->enqueueIfStale('filter_eval', 'P1D', canRun: $model);
     // A dense reminder cycle carries a durable cursor across jobs. Never seed
     // another root while any slice is pending/running: parallel cursor chains
     // would repeatedly rescan the prefix and grow the priority queue.
     if (!$queue->hasPending('reminder_scan')) {
         $now = Time::nowUtc();
-        bc_enqueue_if_stale($db, $queue, 'reminder_scan', 'PT50S', [
+        $queue->enqueueIfStale('reminder_scan', 'PT50S', [
             'cycleId' => bin2hex(random_bytes(12)),
             'scanNow' => Time::toDb($now),
         ]);
     }
-    // Mail ingest polls the calendar@ mailbox every ~2 minutes.
-    bc_enqueue_if_stale($db, $queue, 'mail_ingest', 'PT2M');
+    // Mail ingest polls the calendar@ mailbox every ~2 minutes, when there is one.
+    $queue->enqueueIfStale('mail_ingest', 'PT2M', canRun: static fn(): bool => (new MailFetcher($cfg))->isConfigured());
     // Activity retention: snapshots kept 7 days, log rows 90 (docs/api-contract.md).
-    // Also expired rows of the shared HTTP cache (plugin fetches, event pages).
-    bc_enqueue_if_stale($db, $queue, 'activity_prune', 'P1D');
-    // Coordinates for anything with an address and none yet, upcoming first.
-    // Every tick; the job itself is a no-op when there is nothing to place.
-    // Not at all when looking places up is turned off (BETTERCAL_PLACE_SEARCH=off).
-    if (!BetterCal\Domain\PlaceProviders::isOff(config()['places'], 'lookup')) {
-        bc_enqueue_if_stale($db, $queue, 'geocode_sweep', 'PT50S');
-    }
+    // Also expired rows of the shared HTTP cache (plugin fetches, event pages)
+    // and the CalDAV journal's rows a newer row of their object supersedes.
+    $queue->enqueueIfStale('activity_prune', 'P1D');
+    // Coordinates for anything with an address and none yet, upcoming first:
+    // not when looking places up is turned off (BETTERCAL_PLACE_SEARCH=off),
+    // nor when nothing is waiting to be placed.
+    $queue->enqueueIfStale('geocode_sweep', 'PT50S', canRun: static fn(): bool
+        => !BetterCal\Domain\PlaceProviders::isOff($cfg['places'], 'lookup') && $geocodeSweep->hasCandidates());
     // Alert emails: ten minutes, so a broken SMTP is one failed attempt per
     // ten minutes rather than per minute. The decision of WHAT to email is
-    // SystemHealth::shouldAlert; this is only how often it is asked.
-    bc_enqueue_if_stale($db, $queue, 'system_alerts', 'PT10M');
+    // SystemHealth::shouldAlert; this is only how often it is asked. Queued
+    // with no mail set up too: the same pass forgets the health rows of feeds
+    // and devices that are gone and asks a failing place search again.
+    $queue->enqueueIfStale('system_alerts', 'PT10M');
     // The same event arriving twice (#9). Feeds poll every few minutes at
     // most, so a duplicate shows as one within ten.
-    bc_enqueue_if_stale($db, $queue, 'duplicate_scan', 'PT10M');
+    $queue->enqueueIfStale('duplicate_scan', 'PT10M');
     // Release metadata is small and changes infrequently. Once a day keeps
     // self-hosted installs informed without turning ordinary use into GitHub
     // traffic.
-    bc_enqueue_if_stale($db, $queue, 'update_check', 'P1D');
+    $queue->enqueueIfStale('update_check', 'P1D');
 
     // Plugin jobs: manifests declare intervals; staleness is judged from
     // plugin_runs (a failing job still respects its interval). Cap per tick.
@@ -437,17 +449,6 @@ function bc_enqueue_recurring(Db $db, JobQueue $queue): void
         if ($newPluginJobs >= 4) {
             break;
         }
-    }
-}
-
-function bc_enqueue_if_stale(Db $db, JobQueue $queue, string $type, string $interval, array $payload = []): void
-{
-    $recent = $db->scalar(
-        'SELECT id FROM jobs WHERE type = ? AND created_at > ? LIMIT 1',
-        [$type, Time::toDb(Time::nowUtc()->sub(new DateInterval($interval)))]
-    );
-    if ($recent === null) {
-        $queue->enqueue($type, $payload);
     }
 }
 

@@ -620,6 +620,38 @@ final class Recurrence
         return implode(';', $out);
     }
 
+    /**
+     * Whether a series ended by its rule's UNTIL can show nothing at or
+     * after $at (#286): read from the row alone, with no expansion. Its last
+     * occurrence starts no later than UNTIL read at the latest it can mean
+     * (the end of its date in any zone, a clock in any zone: two days past
+     * the date's midnight in UTC covers both), or at its own start where
+     * that is later (a rule the expander can't read shows the row itself),
+     * and lasts the row's length; a day more covers a length a clock change
+     * stretches. A floating series' clock is placed on the viewer's, so it
+     * is compared against $at moved back by every zone's offset
+     * (Floating::SPAN_SECONDS). A rule ended by COUNT, or never, or one
+     * whose UNTIL isn't readable, may show: false.
+     *
+     * @param array{rrule:?string,start_utc:string,end_utc:string,floating?:mixed} $row
+     */
+    public static function endedBefore(array $row, \DateTimeImmutable $at): bool
+    {
+        $rule = (string) ($row['rrule'] ?? '');
+        if ($rule === '' || preg_match('/(?:^|;)UNTIL=(\d{4})(\d{2})(\d{2})(?:T\d{6}Z?)?(?:;|$)/i', $rule, $m) !== 1) {
+            return false;
+        }
+        $until = \DateTimeImmutable::createFromFormat('!Y-m-d', "$m[1]-$m[2]-$m[3]", Time::utc());
+        if ($until === false) {
+            return false;
+        }
+        $start = Time::fromDb((string) $row['start_utc']);
+        $length = max(0, Time::fromDb((string) $row['end_utc'])->getTimestamp() - $start->getTimestamp());
+        $last = max($until->getTimestamp() + 2 * 86400, $start->getTimestamp()) + $length + 86400;
+        $from = $at->getTimestamp() - (Floating::is($row) ? Floating::SPAN_SECONDS : 0);
+        return $last <= $from;
+    }
+
     /** The rule without its bounds (COUNT, UNTIL): what decides which days a series falls on. */
     public static function pattern(?string $rrule): string
     {

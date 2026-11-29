@@ -339,6 +339,31 @@ final class Feeds
         (new SystemHealth($this->db))->recordFailure('feed:' . $calendarId, 'feed', (int) $calendar['user_id'], 'Feed: ' . (string) $calendar['name'], $e->getMessage());
     }
 
+    /**
+     * Whether a failed poll is tried again within minutes (the job queue's
+     * retries) or waits for the calendar's next interval (#292). Again soon
+     * only for what may pass in minutes: no answer in time, or a server
+     * error (HTTP 5xx). Anything else says the feed is not there or not a
+     * calendar as asked (404, 410 and every other 4xx, an answer that is
+     * not a calendar, a refused connection, a name that does not resolve, a
+     * calendar too large), and asking again in five minutes gets the same
+     * answer. Read from the failure's words, the cause's included, as the
+     * health page reads them (HealthDiagnostics).
+     */
+    public static function retriesSoon(\Throwable $e): bool
+    {
+        for ($x = $e; $x !== null; $x = $x->getPrevious()) {
+            $status = HealthDiagnostics::httpStatus($x->getMessage());
+            if ($status !== null) {
+                return $status >= 500;
+            }
+            if (HealthDiagnostics::timedOut($x->getMessage())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function fetch(string $url): string
     {
         return $this->fetchFeed($url, [])['body'];

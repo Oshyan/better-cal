@@ -36,13 +36,68 @@ export function parseISO(s) {
   return new Date(s);
 }
 
+// --- an occurrence's instants and days, worked out once ----------------------
+// Every view reads an occurrence's start and end instants and its day span
+// many times a pass (sorting, bucketing by day, the agenda's cutoff), and each
+// read parsed the text again: thousands of parses per scroll frame (#293).
+// The answers are kept beside the object, in a WeakMap so a dropped
+// occurrence takes its entry with it. An entry is good only for the text it
+// was read from: an object whose start, end or all-day flag differs from its
+// entry's is read afresh. A timed span also depends on this device's zone
+// (which local day an instant falls on), so it is kept with the zone it was
+// worked out in and worked out again in any other.
+const occTimes = new WeakMap();
+
+function timesOf(occ) {
+  let t = occTimes.get(occ);
+  if (!t || t.start !== occ.start || t.end !== occ.end || t.allDay !== occ.allDay) {
+    t = { start: occ.start, end: occ.end, allDay: occ.allDay, s: null, e: null, span: null, zone: null };
+    occTimes.set(occ, t);
+  }
+  return t;
+}
+
+// This device's zone, read once per turn of the event loop: reading it costs
+// tens of microseconds, too much for every span read, and a zone can't
+// change in the middle of one synchronous pass the app would notice. The
+// next turn reads it again, so a zone change (a trip, the clock settings)
+// is seen at once, with nothing waiting on a timer.
+let zoneSeen = null;
+let zoneFresh = false;
+export function deviceZone() {
+  if (!zoneFresh) {
+    zoneSeen = localTz();
+    zoneFresh = true;
+    queueMicrotask(() => { zoneFresh = false; });
+  }
+  return zoneSeen;
+}
+
+// The [startKey, endKey] span of an occurrence, from `compute` (monthmath.js
+// occurrenceDaySpan, the one rule) the first time it is asked for in this
+// zone. All-day spans are literal dates and keep in any zone. Frozen: every
+// reader shares one answer.
+export function cachedDaySpan(occ, compute) {
+  const t = timesOf(occ);
+  const zone = occ.allDay ? '' : deviceZone();
+  if (!t.span || t.zone !== zone) {
+    t.span = Object.freeze(compute(occ));
+    t.zone = zone;
+  }
+  return t.span;
+}
+
 // Chronological comparator for occurrences. Start strings carry each event's
 // OWN timezone offset (an imported UTC-tzid event serializes "+00:00" while
 // a local one serializes "-07:00"), so comparing them as strings orders
 // 10 AM after 12:30 PM. Always compare instants.
 export function startMs(occ) {
-  const t = new Date(occ.start).getTime();
-  return Number.isNaN(t) ? 0 : t;
+  const t = timesOf(occ);
+  if (t.s === null) {
+    const v = new Date(occ.start).getTime();
+    t.s = Number.isNaN(v) ? 0 : v;
+  }
+  return t.s;
 }
 
 export function byStart(a, b) {
@@ -51,8 +106,12 @@ export function byStart(a, b) {
 
 // Same rule for the far edge: an occurrence's end carries its own offset too.
 export function endMs(occ) {
-  const t = new Date(occ.end).getTime();
-  return Number.isNaN(t) ? 0 : t;
+  const t = timesOf(occ);
+  if (t.e === null) {
+    const v = new Date(occ.end).getTime();
+    t.e = Number.isNaN(v) ? 0 : v;
+  }
+  return t.e;
 }
 
 // Format a Date as ISO8601 with the local timezone offset:

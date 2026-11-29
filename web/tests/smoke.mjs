@@ -7376,6 +7376,8 @@ await import('./filter-form.mjs');
 await import('./opens-event.mjs');
 // The original of an event being moved fades, whatever its kind.
 await import('./drag-source.mjs');
+// An occurrence's instants and day span, worked out once per object and zone (#293).
+await import('./occ-times.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

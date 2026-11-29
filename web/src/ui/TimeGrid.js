@@ -18,7 +18,7 @@
 
 import { html, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from '../../vendor/index.js';
 import {
-  parseISO, toISOWithOffset, dayKeyOf, dateOfDayKey, todayKey,
+  parseISO, toISOWithOffset, dayKeyOf, dateOfDayKey, todayKey, startMs, endMs,
   fmtWeekdayShort, fmtMonthShort, fmtTime, epochDayOfKey, keyOfEpochDay, wallMinutes, MINUTES_DAY,
 } from '../lib/dates.js';
 import { layoutOverlaps, assignLanes } from './layout.js';
@@ -551,7 +551,7 @@ export function TimeGrid({
   const layoutByDay = useMemo(() => timedByDay.map((list, i) => {
     const k = days[i];
     const items = list.map((occ) => {
-      const s = parseISO(occ.start), e = parseISO(occ.end);
+      const s = new Date(startMs(occ)), e = new Date(endMs(occ));
       const contUp = dayKeyOf(s) !== k;
       const contDown = e > s && dayKeyOf(new Date(e.getTime() - 1)) !== k;
       return {

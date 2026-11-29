@@ -30,7 +30,7 @@ import {
   dayKeysOfRow, isWeekendEpochDay, dominantMonthOfRow, dominantMonthOfRows,
 } from '../src/ui/monthmath.js';
 import { contrastText, withAlpha, parseHex, inkColor, luminance } from '../src/lib/color.js';
-import { mapMosaic, stadiaStyle, mapTilerStyle, isPendingLocation, locationKind, gmapsUrl, validCoordinates } from '../src/lib/maps.js';
+import { mapMosaic, mapTilerStyle, isPendingLocation, locationKind, gmapsUrl, validCoordinates } from '../src/lib/maps.js';
 import { safeWebUrl, meetingLinkInText } from '../src/lib/urls.js';
 import { placeAnswer } from '../src/lib/placeanswer.js';
 import { baseTitle, groupOccurrences, itemMatchesFilter, isGroupId } from '../src/ui/grouping.js';
@@ -1720,7 +1720,8 @@ console.log('--- chronological ordering across timezone offsets ---');
   eq('mosaic: pin sits at the centre, anchored bottom-middle', JSON.stringify(m.pin), JSON.stringify({ left: 512 / 2 - 12, top: 256 / 2 - 41 }));
   const r = mapMosaic(45.52, -122.68, { width: 640, height: 200, zoom: 15 });
   assert('mosaic: a real point at zoom 15 needs 3-4 columns and 1-2 rows', r.tiles.length >= 3 && r.tiles.length <= 8);
-  assert('mosaic: retina tiles by default', r.tiles[0].url.includes('@2x'));
+  assert('mosaic: with no key, OpenStreetMap\'s own tiles, one size and one style', r.tiles[0].url.startsWith('https://tile.openstreetmap.org/15/') && !r.tiles[0].url.includes('@2x'));
+  assert('mosaic: retina tiles from MapTiler by default', mapMosaic(45.52, -122.68, { maptilerKey: 'k' }).tiles[0].url.includes('@2x'));
   assert('mosaic: MapTiler when a key is given', mapMosaic(0, 0, { zoom: 1, maptilerKey: 'k', style: 'streets-v2' }).tiles[0].url.startsWith('https://api.maptiler.com/maps/streets-v2/1/'));
   eq('mosaic: no coordinates, no mosaic', mapMosaic(null, null), null);
   for (const [lat, lng] of [[91, 0], [-91, 0], [0, 181], [0, -181], [1e308, 1e308], [NaN, 0], [Infinity, 0]]) {
@@ -1730,8 +1731,7 @@ console.log('--- chronological ordering across timezone offsets ---');
   assert('mosaic: accepted coordinate has a fixed small tile set', mapMosaic(90, 180).tiles.length <= 8);
   // Tiles follow the theme: Stadia's dark style, MapTiler's dark twin where
   // one exists, the same style where it does not.
-  assert('mosaic: dark ground picks the dark Stadia style', mapMosaic(0, 0, { zoom: 1, dark: true }).tiles[0].url.includes('/tiles/alidade_smooth_dark/'));
-  eq('map style: stadia light', stadiaStyle(false), 'outdoors');
+  eq('mosaic: with no key the dark ground has the same tiles, there being one style', mapMosaic(0, 0, { zoom: 1, dark: true }).tiles.map((t) => t.url), mapMosaic(0, 0, { zoom: 1 }).tiles.map((t) => t.url));
   eq('map style: maptiler dark twin', mapTilerStyle('streets-v2', true), 'streets-v2-dark');
   eq('map style: maptiler already dark', mapTilerStyle('streets-v2-dark', true), 'streets-v2-dark');
   eq('map style: maptiler style without a twin stays', mapTilerStyle('topo-v2', true), 'topo-v2');

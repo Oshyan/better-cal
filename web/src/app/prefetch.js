@@ -31,6 +31,9 @@ function saveData() {
 // Warm the browser's image cache with the tiles the detail view will show.
 export function prefetchMap(occ) {
   if (!occ || occ.locationLat == null || occ.locationLng == null) return;
+  // Only MapTiler's tiles are fetched ahead: OpenStreetMap's tile policy
+  // forbids fetching its tiles before they are needed.
+  if (!(state.config && state.config.maptilerKey)) return;
   const mosaic = mapMosaic(occ.locationLat, occ.locationLng, {
     maptilerKey: state.config && state.config.maptilerKey,
     style: state.settings && state.settings.mapStyle,

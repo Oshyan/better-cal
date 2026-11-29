@@ -14,12 +14,16 @@ import PATTERNS from './patterns.js';
 // Web Mercator, slippy-tile scheme: tile x = (lng+180)/360 * 2^z, tile y
 // from the Mercator projection of latitude; 256 CSS px per tile at any
 // device ratio (the @2x file is the same footprint, twice the pixels).
-// Tile styles per ground. Stadia's dark style is the one that pairs with
-// Outdoors in weight; MapTiler publishes dark twins for some styles and
-// none for others (topo, satellite), which stay as they are.
-export function stadiaStyle(dark) {
-  return dark ? 'alidade_smooth_dark' : 'outdoors';
-}
+// With no MapTiler key the maps are OpenStreetMap's own tiles: the one
+// source that needs no key, no account and no registered domain. They come
+// in one style and one size (no dark twin, no @2x), and OpenStreetMap's tile
+// policy asks for the page's address with each request and forbids fetching
+// tiles ahead of need (prefetch.js). It was Stadia's tiles, which Stadia
+// serves only to a domain registered on a Stadia account, so a new install
+// drew no map. MapTiler publishes dark twins for some styles and none for
+// others (topo, satellite), which stay as they are.
+export const OSM_TILES = 'https://tile.openstreetmap.org';
+export const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const MAPTILER_DARK_TWINS = ['streets-v2', 'basic-v2', 'bright-v2', 'dataviz'];
 export function mapTilerStyle(style, dark) {
   const base = style || 'streets-v2';
@@ -54,7 +58,7 @@ export function mapMosaic(lat, lng, { width = 640, height = 200, zoom = 15, mapt
     if (maptilerKey) {
       return `https://api.maptiler.com/maps/${encodeURIComponent(mapTilerStyle(style, dark))}/${zoom}/${wx}/${y}${retina ? '@2x' : ''}.png?key=${encodeURIComponent(maptilerKey)}`;
     }
-    return `https://tiles.stadiamaps.com/tiles/${stadiaStyle(dark)}/${zoom}/${wx}/${y}${retina ? '@2x' : ''}.png`;
+    return `${OSM_TILES}/${zoom}/${wx}/${y}.png`;
   };
   const tiles = [];
   for (let ty = Math.floor(originY / 256); ty <= Math.floor((originY + height - 1) / 256); ty++) {

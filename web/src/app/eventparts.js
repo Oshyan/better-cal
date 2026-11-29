@@ -10,7 +10,7 @@ import { api } from './api.js';
 import { PinIcon } from '../ui/icons.js';
 import { repeatSentence } from '../lib/repeat.js';
 import { splitUrlTail } from '../lib/richtext.js';
-import { mapMosaic, stadiaStyle, mapTilerStyle, locationKind, validCoordinates } from '../lib/maps.js';
+import { mapMosaic, mapTilerStyle, locationKind, validCoordinates, OSM_TILES, OSM_ATTRIBUTION } from '../lib/maps.js';
 
 // --- recurrence in words ----------------------------------------------------
 
@@ -73,11 +73,8 @@ export function loadLeaflet() {
 // only then, or if a tile fails. While tiles load, the box shows the address
 // over a shimmer rather than flat grey, which read as broken.
 // The base map every map in the app draws (the event's mini-map, a trip's
-// map): Stadia tiles, or MapTiler when a key is configured, or nothing.
+// map): MapTiler's tiles when a key is configured, else OpenStreetMap's own.
 export function addBaseTiles(L, map, dark) {
-  // Stadia Outdoors tiles (auth is by authorized domain on the Stadia
-  // account, no key in the URL); MapTiler when a key is configured
-  // (legacy option, kept for self-hosters); plain OSM as last resort.
   const maptilerKey = state.config && state.config.maptilerKey;
   if (maptilerKey) {
     const style = mapTilerStyle(state.settings && state.settings.mapStyle, dark);
@@ -89,13 +86,13 @@ export function addBaseTiles(L, map, dark) {
       }
     ).addTo(map);
   } else {
-    L.tileLayer('https://tiles.stadiamaps.com/tiles/' + stadiaStyle(dark) + '/{z}/{x}/{y}{r}.png', {
+    L.tileLayer(OSM_TILES + '/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      // Stadia authorizes by request domain; the site's Referrer-Policy
-      // (same-origin) would strip it from cross-origin tile requests and
-      // every tile would 401, so tiles opt into sending the origin.
+      // OpenStreetMap's tile policy asks for the page's address; the site's
+      // Referrer-Policy (same-origin) would strip it from these requests,
+      // so tiles opt into sending the origin.
       referrerPolicy: 'origin',
-      attribution: '© <a href="https://stadiamaps.com/">Stadia Maps</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      attribution: OSM_ATTRIBUTION,
     }).addTo(map);
   }
 }

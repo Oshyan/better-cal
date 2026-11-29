@@ -18,7 +18,7 @@
 
 import { html, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from '../../vendor/index.js';
 import {
-  parseISO, toISOWithOffset, dayKeyOf, dateOfDayKey, todayKey,
+  parseISO, toISOWithOffset, dayKeyOf, dateOfDayKey, todayKey, startMs, endMs,
   fmtWeekdayShort, fmtMonthShort, fmtTime, epochDayOfKey, keyOfEpochDay, wallMinutes, MINUTES_DAY,
 } from '../lib/dates.js';
 import { layoutOverlaps, assignLanes } from './layout.js';
@@ -439,7 +439,7 @@ export function TimeGrid({
       if (occ.allDay || (startKey !== endKey && !isOvernight(occ))) {
         const startCol = Math.max(0, s - firstDay);
         const endCol = Math.min(days.length - 1, e - firstDay);
-        bars.push({ occ, seg: { startCol, endCol, contLeft: s < firstDay, contRight: e > lastDay } });
+        bars.push({ occ, s, e, seg: { startCol, endCol, contLeft: s < firstDay, contRight: e > lastDay } });
       } else {
         // Timed, in each day it touches (an overnight event has two parts).
         for (let d = s; d <= e; d++) {
@@ -456,36 +456,39 @@ export function TimeGrid({
   }, [occurrences, days, calendars]);
 
   // Vertical stack: every day owns its all-day bars, angled where the event
-  // continues past that day (same cue as the day-expand list).
+  // continues past that day (same cue as the day-expand list). Bucketed from
+  // the bars the pass above found in the window, each placed in the days it
+  // covers: before, every day of the stack filtered and walked the whole
+  // occurrence list again, three passes over the cache per day (#293).
   const vAllDay = useMemo(() => {
     if (!vstack) return null;
     const storeMax = phone ? V_ALLDAY_MAX_PHONE : V_ALLDAY_MAX;
-    return days.map((k) => {
-      const ed = epochDayOfKey(k);
+    const firstDay = days.length ? epochDayOfKey(days[0]) : 0;
+    const byDay = days.map(() => {
       const out = [];
       // What "+N more" folds, whose filter marks it wears.
-      const folded = [];
-      // Events first, then away times and plugin bands, so a band never takes
-      // an event's place and sends it to "more".
-      const ordered = [...occurrences.filter((o) => !isBand(o)), ...occurrences.filter(isBand)];
-      for (const occ of ordered) {
-        if (occ.attendance === 'hidden' || isContext(occ)) continue;
-        const { startKey, endKey } = occurrenceDaySpan(occ);
-        if (!occ.allDay && (startKey === endKey || isOvernight(occ))) continue;
-        const s = epochDayOfKey(startKey);
-        const e = epochDayOfKey(endKey);
-        if (s > ed || e < ed) continue;
-        if (out.length < storeMax) {
-          out.push({ occ, seg: { contLeft: s < ed, contRight: e > ed }, dayOf: e > s ? [ed - s + 1, e - s + 1] : null });
-        } else {
-          folded.push(occ);
-        }
-      }
-      out.overflow = folded.length;
-      out.folded = folded;
+      out.folded = [];
       return out;
     });
-  }, [vstack, phone, days, occurrences]);
+    const place = (b) => {
+      const from = Math.max(b.s, firstDay);
+      const to = Math.min(b.e, firstDay + days.length - 1);
+      for (let ed = from; ed <= to; ed++) {
+        const out = byDay[ed - firstDay];
+        if (out.length < storeMax) {
+          out.push({ occ: b.occ, seg: { contLeft: b.s < ed, contRight: b.e > ed }, dayOf: b.e > b.s ? [ed - b.s + 1, b.e - b.s + 1] : null });
+        } else {
+          out.folded.push(b.occ);
+        }
+      }
+    };
+    // Events first, then away times and plugin bands, so a band never takes
+    // an event's place and sends it to "more".
+    for (const b of allDayBars) if (!isBand(b.occ)) place(b);
+    for (const b of allDayBars) if (isBand(b.occ)) place(b);
+    for (const out of byDay) out.overflow = out.folded.length;
+    return byDay;
+  }, [vstack, phone, days, allDayBars]);
 
   // Grayed out by a dim filter (still drawn, faded): placed after the rest
   // and not counted in "+N" (#126). Events the filter box hides (dimSet,
@@ -551,7 +554,7 @@ export function TimeGrid({
   const layoutByDay = useMemo(() => timedByDay.map((list, i) => {
     const k = days[i];
     const items = list.map((occ) => {
-      const s = parseISO(occ.start), e = parseISO(occ.end);
+      const s = new Date(startMs(occ)), e = new Date(endMs(occ));
       const contUp = dayKeyOf(s) !== k;
       const contDown = e > s && dayKeyOf(new Date(e.getTime() - 1)) !== k;
       return {

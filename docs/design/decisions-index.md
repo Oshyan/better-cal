@@ -226,6 +226,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | The code that updated installs from before 1.0 goes, now that 1.0 is the floor | removal of compatibility code, 2026-11-28 | 2026-11-28 |
 | Sync and Storage | Four server methods with no caller are gone | dead code removed, 2026-11-28 | 2026-11-28 |
 | Sync and Storage | The data corrections from before 1.0 do nothing now | removal of compatibility code, 2026-11-28 | 2026-11-28 |
+| Sync and Storage | The first events request goes out beside the start-up requests (#286, item 4) | choice (1.5.10) | 2026-11-28 |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |
@@ -248,6 +249,9 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Moving Through the Calendar | A page's back link and title stay in place as it scrolls | choice (#338) |   |
 | Moving Through the Calendar | A shortcut is a list of alternatives, each a list of keys held together, drawn and matched from that one shape | choice (#340, #339, #341) |   |
 | Moving Through the Calendar | Undoing a plugin run says what it left | choice (#250, item 13) |   |
+| Moving Through the Calendar | An occurrence's instants and day span are worked out once per object and zone (#293) | choice (1.5.10) | 2026-11-28 |
+| Moving Through the Calendar | Day view's all-day lane is sorted into days from the window pass, not by walking the cache per day (#293) | choice (1.5.10) | 2026-11-28 |
+| Moving Through the Calendar | The agenda draws the days near the screen, keeps its list while nothing changes, and works once a frame (#293) | choice (1.5.10) | 2026-11-28 |
 | Search | The limit keeps the first of the exact order | choice | 2026-11-08 |
 | Search | All is Upcoming followed by Past | choice | 2026-11-15 |
 | Search | Search opens on All, every time, with no calendar filter | owner's choice (#304) | 2026-11-15 |

@@ -7390,6 +7390,14 @@ await import('./page-top.mjs');
 await import('./key-dispatch.mjs');
 // Undoing a plugin run says what was skipped or kept (#250).
 await import('./plugin-undo-words.mjs');
+// An occurrence's instants and day span, worked out once per object and zone (#293).
+await import('./occ-times.mjs');
+// Day view's all-day lane in one pass over the occurrence list (#293).
+await import('./dayview-allday.mjs');
+// The agenda draws only the days near the screen, once a frame (#293).
+await import('./agenda-scroll.mjs');
+// The first events request goes out beside the start-up requests (#286, item 4).
+await import('./first-window.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

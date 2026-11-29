@@ -2,12 +2,12 @@
 
 import { html, render } from '../../vendor/index.js';
 import { App } from './App.js';
-import { set, toast } from './store.js';
-import { fetchMe } from './api.js';
+import { state, set, toast } from './store.js';
+import { fetchMe, loadFirstWindow } from './api.js';
 import { loadSession, startSession } from './session.js';
 import { newVersionActive, checkReloadTook, UPDATED_PARAM } from './drafts.js';
 import { setUpdateChecker } from './appversion.js';
-import { restoreResume, recordStart } from './resume.js';
+import { restoreResume, recordStart, hasFreshResume } from './resume.js';
 import { takeHandoff, runHandoff } from './handoff.js';
 import { QA_WINDOW_KEY } from './QuickAddWindow.js';
 import { markBooted, reportStalledStart } from './bootlog.js';
@@ -36,6 +36,15 @@ try {
   }
 } catch { /* leave the address as it is */ }
 
+// Whether this start opens the calendar on today: no deep link or share, no
+// quick add window, no notification's event in the address, and no fresh
+// place to come back to (resume.js).
+function opensOnToday(handoff, qaWindow) {
+  if (handoff || qaWindow) return false;
+  try { if (new URLSearchParams(location.search).has('event')) return false; } catch { return false; }
+  return !hasFreshResume();
+}
+
 async function boot() {
   let authed = false;
   // Whatever a deep link or a share handed over, collected before the first
@@ -56,6 +65,13 @@ async function boot() {
     // later write needs, and the settings that decide which view and window
     // the app opens on.
     await fetchMe();
+    // The events around the day the app opens on, now, beside the rest
+    // (api.js loadFirstWindow): they need only the session /me just
+    // confirmed and the day, which is today unless the start goes elsewhere.
+    // A start that goes elsewhere (back where you were after a reload, a
+    // notification's event, a link or a share, quick add's own window)
+    // leaves the first request to the view, which knows where it is.
+    if (opensOnToday(handoff, qaWindow)) loadFirstWindow(state.anchor);
     // Everything else a session needs, shared with signing in (session.js).
     await loadSession();
     authed = true;

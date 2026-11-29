@@ -3,7 +3,7 @@
 
 import {
   epochDayOfKey, keyOfEpochDay, weekIndexOfEpochDay, firstEpochDayOfWeek,
-  dayKeyOfISO, parseISO, dayKeyOf, addDaysDate, toISOWithOffset,
+  parseISO, dayKeyOf, addDaysDate, toISOWithOffset, startMs, endMs, cachedDaySpan,
   pad, addDaysInZone, ownClock,
   MINUTES_DAY, wallMinutes, wallMinutesOf, wallRangeInstants,
 } from '../lib/dates.js';
@@ -55,17 +55,24 @@ export function totalHeight(minWeek, maxWeek, rowH) {
 // all-day events use an exclusive end date per iCal convention. All-day
 // occurrences carry literal dates (see occDayKey) and get pure string/day math,
 // no timezone conversion.
+// Worked out once per occurrence object and zone (dates.js cachedDaySpan);
+// the answer is frozen and shared, so a caller copies before changing it.
 export function occurrenceDaySpan(occ) {
+  return cachedDaySpan(occ, daySpanOf);
+}
+
+function daySpanOf(occ) {
   if (occ.allDay) {
     const startKey = occ.start.slice(0, 10);
     let endEpoch = epochDayOfKey(occ.end.slice(0, 10)) - 1;
     if (endEpoch < epochDayOfKey(startKey)) endEpoch = epochDayOfKey(startKey);
     return { startKey, endKey: keyOfEpochDay(endEpoch) };
   }
-  const startKey = dayKeyOfISO(occ.start);
-  const end = parseISO(occ.end);
-  let endKey = dayKeyOf(new Date(end.getTime() - 1));
-  if (end.getTime() <= parseISO(occ.start).getTime()) endKey = startKey;
+  const s = startMs(occ);
+  const e = endMs(occ);
+  const startKey = dayKeyOf(new Date(s));
+  let endKey = dayKeyOf(new Date(e - 1));
+  if (e <= s) endKey = startKey;
   if (epochDayOfKey(endKey) < epochDayOfKey(startKey)) endKey = startKey;
   return { startKey, endKey };
 }
@@ -200,11 +207,10 @@ export function segmentSpan(startKey, endKey) {
  */
 export function isOvernight(occ) {
   if (occ.allDay || occ.isContainer) return false;
-  const s = parseISO(occ.start);
-  const e = parseISO(occ.end);
-  if (!(e - s < 86400000)) return false;
+  if (!(endMs(occ) - startMs(occ) < 86400000)) return false;
   const { startKey, endKey } = occurrenceDaySpan(occ);
   if (epochDayOfKey(endKey) !== epochDayOfKey(startKey) + 1) return false;
+  const e = new Date(endMs(occ));
   return e.getHours() * 60 + e.getMinutes() <= 12 * 60;
 }
 

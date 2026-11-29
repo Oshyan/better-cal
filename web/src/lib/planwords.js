@@ -160,14 +160,19 @@ export function changeSentence(rule, bound, opts = {}) {
     const starts = fromDay && toDay && fromDay !== toDay ? 'Starts ' + fmtDay(toDay, opts) + ' (was ' + fmtDay(fromDay, { ...opts, prev: toDay }) + '). ' : '';
     return starts + 'Still ' + from + ', ' + end + '.';
   }
+  // The sentence says what it is: "Moves from Wednesday to Tuesday each
+  // week". Begun with "From", "From Wednesday to Tuesday each week" read as
+  // a stretch of days, Wednesday through Tuesday.
+  const lead = (opts.lead || 'Changes') + ' from ';
   // Only what changes, with the rest as context, while the frequency stays.
   const a = ruleShape(rule.from), b = ruleShape(rule.to);
   if (a && b && a.period === b.period && a.clause === b.clause && a.zone === b.zone) {
-    if (a.days === b.days) return 'From ' + a.clock + ' to ' + b.clock + ' ' + (a.days ? everyDays(a) : a.period) + b.clause + ', ' + end + '.';
-    if (a.clock === b.clock) return 'From ' + a.days + ' to ' + b.days + ' ' + a.period + (b.clock ? ', at ' + b.clock : '') + b.clause + ', ' + end + '.';
-    return 'From ' + a.days + ' at ' + a.clock + ' to ' + b.days + ' at ' + b.clock + ' ' + a.period + b.clause + ', ' + end + '.';
+    if (a.days === b.days) return lead + a.clock + ' to ' + b.clock + ' ' + (a.days ? everyDays(a) : a.period) + b.clause + ', ' + end + '.';
+    if (a.clock === b.clock) return lead + a.days + ' to ' + b.days + ' ' + a.period + (b.clock ? ', at ' + b.clock : '') + b.clause + ', ' + end + '.';
+    return lead + a.days + ' at ' + a.clock + ' to ' + b.days + ' at ' + b.clock + ' ' + a.period + b.clause + ', ' + end + '.';
   }
-  return 'From ' + from + ' to ' + to + ', ' + end + '.';
+  // Both whole rules (another frequency, another zone): a change, whatever made it.
+  return 'Changes from ' + from + ' to ' + to + ', ' + end + '.';
 }
 
 // A rule's parts for the change sentence: its days ("Tuesday", "the 31st",
@@ -362,6 +367,8 @@ export function verbOf(kind, edits = []) {
 export const titleWords = (verb, scope) => verb + (scope === 'this' ? ' this event' : scope === 'following' ? ' this and following' : ' all events');
 /** The scope switch at the top of the panel (a drag or a resize): its three choices, in order. */
 export const SCOPE_LABELS = { this: 'This event', following: 'This and following', all: 'All events' };
+/** A long list of days folded to one line: how many it holds, by what was done to them earlier. */
+export const listSummary = (kind, n) => plural(n, 'day was', 'days were') + (kind === 'skipped' ? ' removed earlier.' : ' changed earlier.');
 /** Under a change to this event only: what the rest of the repeating event does. */
 export const ONLY_THIS_NOTE = 'The other days stay as they are.';
 export const actionWords = (verb, count, scope) => (scope === 'following' ? titleWords(verb, scope) : count == null ? verb + ' all events' : verb + ' ' + plural(count, 'event', 'events'));

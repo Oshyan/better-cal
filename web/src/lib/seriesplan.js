@@ -121,7 +121,8 @@ const dayNumber = (key) => (key ? Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 
 export function planView(plan, ctx = {}) {
   const verb = W.verbOf(ctx.kind, ctx.edits || []);
   const title = W.titleWords(verb, ctx.scope);
-  const opts = { refYear: ctx.refYear, tz: planZone(plan), dayTz: dayZone(plan), series: ctx.title || '', newTitle: ctx.newTitle || '' };
+  const opts = { refYear: ctx.refYear, tz: planZone(plan), dayTz: dayZone(plan), series: ctx.title || '', newTitle: ctx.newTitle || '',
+    lead: verb === 'Move' ? 'Moves' : 'Changes' };
   const view = {
     heading: title + (ctx.title ? ' · ' + ctx.title : ''),
     title,
@@ -281,6 +282,20 @@ export function planView(plan, ctx = {}) {
   const everyGroup = (plan.groups || []).every((g) => picked[g.id] != null);
   view.canConfirm = !view.refused && everyGroup && (!!plan.hash || !!plan.whole);
   return view;
+}
+
+/** A list of days with more plain rows than this is folded to one line in the panel. */
+export const FOLD_OVER = 3;
+
+/**
+ * A block's rows (edited days, or removed days) for folding: the rows that
+ * ask something, which always show; the plain ones, which fold; and how
+ * many days the plain ones are about (a row of several days counts each).
+ */
+export function foldRows(rows) {
+  const asks = rows.filter((r) => (r.choices || []).length > 0);
+  const plain = rows.filter((r) => !(r.choices || []).length);
+  return { asks, plain, count: plain.reduce((n, r) => n + (r.days ? r.days.length : 1), 0) };
 }
 
 /** The commit's plan: the hash and an option for every group. */

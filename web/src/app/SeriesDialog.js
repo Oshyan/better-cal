@@ -14,11 +14,11 @@
 
 import { html, useEffect, useRef, useState } from '../../vendor/index.js';
 import { useStore } from './store.js';
-import { planView } from '../lib/seriesplan.js';
+import { planView, foldRows, FOLD_OVER } from '../lib/seriesplan.js';
 import { COARSE_QUERY } from '../lib/breakpoints.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
 import { attachScrollRail } from '../ui/scrollrail.js';
-import { SCOPE_LABELS } from '../lib/planwords.js';
+import { SCOPE_LABELS, listSummary } from '../lib/planwords.js';
 import {
   confirmSeriesChange, cancelSeriesChange, onlyThisOne, pickSeriesOption, changeSeriesScope, setSeriesScope,
 } from './serieschange.js';
@@ -36,6 +36,8 @@ function SeriesPanel({ sc }) {
   const bodyRef = useRef(null);
   // The groups of edited days opened to show their days.
   const [openGroups, setOpenGroups] = useState(() => new Set());
+  // The one long list shown in full ('edited' or 'skipped'), if any.
+  const [openList, setOpenList] = useState(null);
   const toggleGroup = (key) => setOpenGroups((was) => {
     const next = new Set(was);
     if (next.has(key)) next.delete(key); else next.add(key);
@@ -110,7 +112,7 @@ function SeriesPanel({ sc }) {
           <${Block} label="Note">${view.notes.map((n) => html`<div key=${n} class="bc-sd-r2">${n}</div>`)}<//>
         </div>`
         : !sc.plan ? html`<p class="bc-sd-working" role="status">${view.working}</p>`
-        : html`<${PlanBlocks} view=${view} openGroups=${openGroups} onToggle=${toggleGroup} working=${busy} />`}
+        : html`<${PlanBlocks} view=${view} openGroups=${openGroups} onToggle=${toggleGroup} working=${busy} openList=${openList} onOpenList=${setOpenList} />`}
     </div>
     <div class="bc-sd-actions">
       ${sc.status === 'refreshing' && html`<span class="bc-sd-status" role="status">${view.working}</span>`}
@@ -163,7 +165,22 @@ function Row({ row, open = false, onToggle = null }) {
   </div>`;
 }
 
-function PlanBlocks({ view, openGroups, onToggle, working }) {
+// A list of days (edited, or removed): short, every row; long, one line
+// saying how many with a button that shows them. A row that asks something
+// is never folded away. Only one long list is open at a time (`openList`),
+// so the panel stays near one screen however old the repeating event is.
+function DayList({ kind, rows, openList, onOpenList, renderRow }) {
+  const { asks, plain, count } = foldRows(rows);
+  if (plain.length <= FOLD_OVER) return rows.map(renderRow);
+  const open = openList === kind;
+  return html`
+    <div class="bc-sd-r1 bc-sd-range">${listSummary(kind, count)} <button type="button" class="bc-btn bc-sd-small bc-sd-toggle"
+      aria-expanded=${open ? 'true' : 'false'} onClick=${() => onOpenList(open ? null : kind)}>${open ? 'Hide them' : 'Show them'}</button></div>
+    ${open && html`<div class="bc-sd-days">${plain.map(renderRow)}</div>`}
+    ${asks.map(renderRow)}`;
+}
+
+function PlanBlocks({ view, openGroups, onToggle, working, openList, onOpenList }) {
   return html`<div class=${'bc-sd-plan' + (working ? ' is-stale' : '')} aria-busy=${working ? 'true' : 'false'}>
     ${view.changed && html`<p class="bc-sd-changed" role="status">${view.changed}</p>`}
     <${Block} label="Change">
@@ -179,9 +196,13 @@ function PlanBlocks({ view, openGroups, onToggle, working }) {
       ${view.classes.map((c) => html`<div key=${c} class="bc-sd-r1">${c}</div>`)}
     <//>`}
     ${view.edited.length > 0 && html`<${Block} label="Edited days">
-      ${view.edited.map((r) => html`<${Row} key=${r.key} row=${r} open=${!!r.days && openGroups.has(r.key)} onToggle=${() => onToggle(r.key)} />`)}
+      <${DayList} kind="edited" rows=${view.edited} openList=${openList} onOpenList=${onOpenList}
+        renderRow=${(r) => html`<${Row} key=${r.key} row=${r} open=${!!r.days && openGroups.has(r.key)} onToggle=${() => onToggle(r.key)} />`} />
     <//>`}
-    ${view.skipped.length > 0 && html`<${Block} label="Removed days">${view.skipped.map((r) => html`<${Row} key=${r.key} row=${r} />`)}<//>`}
+    ${view.skipped.length > 0 && html`<${Block} label="Removed days">
+      <${DayList} kind="skipped" rows=${view.skipped} openList=${openList} onOpenList=${onOpenList}
+        renderRow=${(r) => html`<${Row} key=${r.key} row=${r} />`} />
+    <//>`}
     ${view.notes.length > 0 && html`<${Block} label="Note">${view.notes.map((n) => html`<div key=${n} class="bc-sd-r2">${n}</div>`)}<//>`}
   </div>`;
 }

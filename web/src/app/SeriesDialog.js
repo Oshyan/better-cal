@@ -95,13 +95,14 @@ function SeriesPanel({ sc }) {
         <span class="bc-cal-dot bc-sd-disc" style=${calendar && calendar.color ? '--cal:' + calendar.color : ''}></span>
         <span class="bc-sd-series-text">${view.series}</span>
       </div>
-      ${view.started && html`<div class="bc-sd-started">${view.started}</div>`}
       ${scopes && html`<div class="bc-seg bc-sd-scopes" role="group" aria-label="Which events">
         ${scopes.map((s) => html`<button key=${s} type="button" class=${'bc-seg-btn' + (sc.scope === s ? ' is-active' : '')}
           aria-pressed=${sc.scope === s ? 'true' : 'false'} disabled=${sc.status === 'committing'}
           onClick=${() => setSeriesScope(s)}>${SCOPE_LABELS[s]}</button>`)}
       </div>`}
       ${scopes && sc.why && html`<div class="bc-sd-r2">${sc.why}</div>`}
+      ${/* Under the switch: a plan's "Started from" line comes and goes with the scope, and the switch must not move. */''}
+      ${view.started && html`<div class="bc-sd-started">${view.started}</div>`}
     </div>
     <div class="bc-sd-body bc-scroll-edges" ref=${bodyRef}>
       ${view.only ? html`<div class="bc-sd-plan">

@@ -118,14 +118,16 @@ jobs:
         run: |
           tools/gates.sh run mutations
           tools/gates.sh run oracle-probes
-      # A full run of one seed (the fixed cases included, every required
-      # category of the plan-data checks executed), on four processes at once.
+      # One seed of 300 cases with every fixed case (every required category
+      # of the plan-data checks executed), on four processes at once. 300, not
+      # the 1,000 tools/gates.sh full keeps before a push: decisions.md, "CI's
+      # harness seeds run 300 cases".
       - name: Edit harness, a seed
         env:
           BC_TEST_DB: mariadb:3306
         run: tools/gates.sh seed local
       # The same harness with every series on a Google calendar served by the
-      # stand-in Google (no network): a full seed on four processes,
+      # stand-in Google (no network): a seed of 300 cases on four processes,
       # the fixed cases and sequences included (the Google split among them),
       # so every category the mode can run is required, as on the seed above.
       # Only this mode checks what Google holds after each edit (8-google,

@@ -37,8 +37,10 @@ export BC_TEST_DB="${BC_TEST_DB:-127.0.0.1:3306}"
 LOG="${GATES_LOG:-$(mktemp -d "${TMPDIR:-/tmp}/bc-gates.XXXXXX")}"
 mkdir -p "$LOG"
 RECORDED=7
-# A harness seed's random cases in the local and Google modes: CI's count, and the long count the local gates keep.
-CI_CASES=1000
+# A harness seed's random cases in the local and Google modes: CI's count (300 with every fixed case, by the owner's
+# decision of 2026-11-10, docs/design/decisions.md "CI's harness seeds run 300 cases"), and the long count the local
+# gates keep for merge --since and full, before a push.
+CI_CASES=300
 LONG_CASES=1000
 # The interleaving mode runs 300 everywhere.
 INTERLEAVE_CASES=300

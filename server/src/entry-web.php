@@ -437,11 +437,16 @@ function bc_handle_api(Request $request, array $cfg): void
         $entries = Domain\ActivityContext::takeEntries();
         if ($entries !== [] && $response->status < 400) {
             [$in, $params] = \BetterCal\Infra\Db::in($entries);
-            // Less one whose undo is held back (GoogleUndo::seriesUndoOff).
+            // Those Activity would list as undoable, by the one test for it
+            // (Activity::undoability): less a log-only line and one whose
+            // undo is held back.
             $undoable = array_map('intval', array_column(array_filter($db->all(
-                "SELECT id, user_id, details_json FROM mutations WHERE id IN $in AND undone = 0 AND (before_json IS NOT NULL OR after_json IS NOT NULL) ORDER BY id",
+                "SELECT id, user_id, undone, created_at, format, details_json, (before_json IS NOT NULL OR after_json IS NOT NULL) AS has_snapshot FROM mutations WHERE id IN $in ORDER BY id",
                 $params
-            ), static fn(array $m): bool => !Domain\GoogleUndo::seriesUndoOff($db, $m)), 'id'));
+            ), static function (array $m) use ($db): bool {
+                $details = json_decode((string) ($m['details_json'] ?? ''), true);
+                return Domain\Activity::undoability($m, is_array($details) ? $details : null, !Domain\GoogleUndo::seriesUndoOff($db, $m))[0];
+            }), 'id'));
             if ($undoable !== []) {
                 $response = $response->withHeader('X-Undo-Entries', implode(',', $undoable));
             }

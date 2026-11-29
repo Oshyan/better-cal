@@ -2303,7 +2303,7 @@ final class Undo
         while (true) {
             do {
                 $last = $this->db->one(
-                    "SELECT id, user_id, summary, details_json, format, before_json IS NULL AND after_json IS NULL AS log_only FROM mutations
+                    "SELECT id, user_id, summary, details_json, format, undone, created_at, (before_json IS NOT NULL OR after_json IS NOT NULL) AS has_snapshot FROM mutations
                      WHERE user_id = ? AND undone = 0 AND id < ? AND source IN $in ORDER BY id DESC LIMIT 1",
                     array_merge([$userId, $below], $params)
                 );
@@ -2320,9 +2320,15 @@ final class Undo
                 // recorded in an older format (JOURNAL_FORMAT), which can't be
                 // undone at all.
             } while ($this->takesBack($below) || GoogleUndo::seriesUndoOff($this->db, $last) || self::olderFormat($last)
-                || ((int) $last['log_only'] === 1 && $this->db->scalar('SELECT 1 FROM mutation_touches WHERE mutation_id = ? LIMIT 1', [$below]) === null));
+                || ((int) $last['has_snapshot'] === 0 && $this->db->scalar('SELECT 1 FROM mutation_touches WHERE mutation_id = ? LIMIT 1', [$below]) === null));
             try {
-                if ((int) $last['log_only'] === 1) {
+                // Whether the entry it lands on can be undone is the one
+                // answer Activity lists by (Activity::undoability): a change
+                // with nothing kept to put back, or one past the undo window
+                // whose snapshots the daily pass has not yet dropped, is
+                // refused here as the list shows it.
+                $details = json_decode((string) ($last['details_json'] ?? ''), true);
+                if (!Activity::undoability($last, is_array($details) ? $details : null, !GoogleUndo::seriesUndoOff($this->db, $last))[0]) {
                     throw HttpError::badRequest("The last change can't be undone here: " . $last['summary'], 'not_undoable');
                 }
                 return $this->undoById($userId, $below, false, $authority);

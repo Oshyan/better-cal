@@ -899,8 +899,9 @@ final class GoogleWriter
         if ($row !== null) {
             return !empty($row['rrule']) || $row['recurrence_instance_utc'] !== null ? (string) $row['uid'] : null;
         }
-        $cut = strrpos($googleId, '_');
-        $master = $cut !== false ? $this->rowByGoogleId((int) $calendar['id'], substr($googleId, 0, $cut)) : null;
+        // An instance id by its one reading (instanceOf): an id of an event's own that holds an underscore names no series.
+        $instance = self::instanceOf($googleId);
+        $master = $instance !== null ? $this->rowByGoogleId((int) $calendar['id'], $instance['series']) : null;
         return $master !== null ? (string) $master['uid'] : null;
     }
 

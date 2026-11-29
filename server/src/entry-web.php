@@ -303,10 +303,6 @@ function bc_handle_api(Request $request, array $cfg): void
         $router->add('POST', "$base/review/replies/:id/dismiss", [$reviewController, 'dismissReply']);
         $router->add('POST', "$base/review/invite-changes/:id/accept", [$reviewController, 'acceptInviteChange']);
         $router->add('POST', "$base/review/invite-changes/:id/dismiss", [$reviewController, 'dismissInviteChange']);
-        $router->add('POST', "$base/review/mail-limits/:id/dismiss", [$reviewController, 'dismissMailLimit']);
-        $router->add('POST', "$base/review/mail-errors/:id/dismiss", [$reviewController, 'dismissMailError']);
-        $router->add('POST', "$base/review/model-limits/:id/dismiss", [$reviewController, 'dismissModelLimit']);
-        $router->add('POST', "$base/review/google-differences/:id/dismiss", [$reviewController, 'dismissGoogleDifferences']);
         $router->add('POST', "$base/review/notices/:id/dismiss", [$reviewController, 'dismissNotice']);
         $router->add('POST', "$base/review/notices/:id/reopen", [$reviewController, 'reopenNotice']);
         $router->add('POST', "$base/review/google-half/:id/finish", [$reviewController, 'finishGoogle']);
@@ -437,11 +433,16 @@ function bc_handle_api(Request $request, array $cfg): void
         $entries = Domain\ActivityContext::takeEntries();
         if ($entries !== [] && $response->status < 400) {
             [$in, $params] = \BetterCal\Infra\Db::in($entries);
-            // Less one whose undo is held back (GoogleUndo::seriesUndoOff).
+            // Those Activity would list as undoable, by the one test for it
+            // (Activity::undoability): less a log-only line and one whose
+            // undo is held back.
             $undoable = array_map('intval', array_column(array_filter($db->all(
-                "SELECT id, user_id, details_json FROM mutations WHERE id IN $in AND undone = 0 AND (before_json IS NOT NULL OR after_json IS NOT NULL) ORDER BY id",
+                "SELECT id, user_id, undone, created_at, format, details_json, (before_json IS NOT NULL OR after_json IS NOT NULL) AS has_snapshot FROM mutations WHERE id IN $in ORDER BY id",
                 $params
-            ), static fn(array $m): bool => !Domain\GoogleUndo::seriesUndoOff($db, $m)), 'id'));
+            ), static function (array $m) use ($db): bool {
+                $details = json_decode((string) ($m['details_json'] ?? ''), true);
+                return Domain\Activity::undoability($m, is_array($details) ? $details : null, !Domain\GoogleUndo::seriesUndoOff($db, $m))[0];
+            }), 'id'));
             if ($undoable !== []) {
                 $response = $response->withHeader('X-Undo-Entries', implode(',', $undoable));
             }

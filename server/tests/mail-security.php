@@ -183,7 +183,7 @@ checkEq('unreadable mail: receipts really pruned', 0, (int) $db->scalar('SELECT 
 $mail->beginTransport('interrupted-sample');
 $mail->recoverInterrupted(1);
 checkEq('unreadable mail: interrupted started record becomes visible error', ['error', 2], [$db->scalar("SELECT outcome FROM mail_ingest WHERE transport_key='interrupted-sample'"), $queue->openCount(1, ReviewQueue::KIND_MAIL_ERROR)]);
-$queue->dismissMailError(1, $notice['id']);
+$queue->dismissNotice(1, $notice['id']);
 checkEq('unreadable mail: explicit dismissal closes only that notice', 1, $queue->openCount(1, ReviewQueue::KIND_MAIL_ERROR));
 for ($i = 0; $i < 205; $i++) $queue->holdMailError(1, 'sample-' . $i, 'sam@example.test', 'Sample message ' . $i, 'Unreadable');
 $flood = $queue->listFor(1, true, null);

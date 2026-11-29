@@ -901,18 +901,6 @@ final class ReviewQueue
         return self::serialize($this->db->one('SELECT * FROM review_items WHERE id = ?', [$id]) ?? $row);
     }
 
-    /** Dismiss an informational aggregate; it never mutates the calendar. */
-    public function dismissMailLimit(int $userId, int $id): array
-    {
-        return $this->dismissNotice($userId, $id, [self::KIND_MAIL_LIMIT], 'No such email-limit review item');
-    }
-
-    /** Dismiss an informational prompt-filter capacity notice. */
-    public function dismissModelLimit(int $userId, int $id): array
-    {
-        return $this->dismissNotice($userId, $id, [self::KIND_MODEL_LIMIT], 'No such model-limit review item');
-    }
-
     /**
      * Apply a held change. Re-checked against the event AS IT IS NOW, not as it
      * was when the mail arrived: the event may have been deleted, or a later
@@ -1167,7 +1155,8 @@ final class ReviewQueue
         // leaving it struck through.
         $removed = false;
         if ($method === 'CANCEL' && (new Settings($this->db))->forUser($userId)['removeAcceptedCancellations'] === true) {
-            $this->events->deleteEvent($userId, $eventId, null, null, $authority);
+            // A cancelled repeating invitation is removed whole, said as every delete of one says it.
+            $this->events->deleteEvent($userId, $eventId, !empty($event['rrule']) && empty($event['recurrence_parent_id']) ? 'all' : null, null, $authority);
             $removed = true;
         }
         $this->reconcilePending($userId, $eventId, (string) $row['source_key'], $event);
@@ -1364,11 +1353,6 @@ final class ReviewQueue
                 'payload_json' => json_encode(['from' => $from, 'subject' => $subject, 'reason' => mb_substr($reason, 0, 500)], JSON_INVALID_UTF8_SUBSTITUTE),
             ]);
         });
-    }
-
-    public function dismissMailError(int $userId, int $id): array
-    {
-        return $this->dismissNotice($userId, $id, [self::KIND_MAIL_ERROR], 'No such unreadable email notice');
     }
 
     /**
@@ -1610,12 +1594,13 @@ final class ReviewQueue
 
     /**
      * Dismiss a notice: the one dismissal of every stored notice kind
-     * ($kinds: the kinds the caller's route takes). Only the item changes.
+     * (NOTICE_KINDS), by the one route. Only the item changes: a notice
+     * reports, so dismissing one never touches the calendar or the mail.
      */
-    public function dismissNotice(int $userId, int $id, array $kinds = self::NOTICE_KINDS, string $notFound = 'No such notice'): array
+    public function dismissNotice(int $userId, int $id): array
     {
         $row = $this->requireOpen($userId, $id);
-        if (!in_array((string) $row['kind'], $kinds, true)) throw HttpError::notFound($notFound);
+        if (!in_array((string) $row['kind'], self::NOTICE_KINDS, true)) throw HttpError::notFound('No such notice');
         $this->close($id, 'dismissed');
         return self::serialize($this->db->one('SELECT * FROM review_items WHERE id = ?', [$id]) ?? $row);
     }
@@ -1623,11 +1608,6 @@ final class ReviewQueue
     /** The stored kinds a dismiss only acknowledges (a decision's kinds, invite_new and invite_change, have their own). */
     public const NOTICE_KINDS = [self::KIND_MAIL_LIMIT, self::KIND_MODEL_LIMIT, self::KIND_MAIL_ERROR, self::KIND_GOOGLE_DIFFERS, self::KIND_GOOGLE_EMPTY,
         self::KIND_GOOGLE_READ_ONLY, self::KIND_GOOGLE_NOT_SHOWN, 'subscription', self::KIND_GOOGLE_HALF];
-
-    public function dismissGoogleDifferences(int $userId, int $id): array
-    {
-        return $this->dismissNotice($userId, $id, [self::KIND_GOOGLE_DIFFERS, self::KIND_GOOGLE_EMPTY, self::KIND_GOOGLE_READ_ONLY, self::KIND_GOOGLE_NOT_SHOWN], 'No such Google notice');
-    }
 
     /**
      * The series changes half done at Google (GoogleSeries, google_pending),

@@ -19,6 +19,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Repeating Events and the Standard | A rule part invalid for its frequency | deviation | 2026-11-04 |
 | Repeating Events and the Standard | A walk that can't complete | choice | 2026-11-04 |
 | Repeating Events and the Standard | The expander is our own | choice, built for 1.5.0 | 2026-11-05 |
+| Repeating Events and the Standard | The API refuses a date or a time that does not exist | owner's choice, built | 2026-11-17 |
 | Edits to a Series | A drag is measured against the occurrence as it shows | choice | 2026-11-05 |
 | Edits to a Series | A sent rule equal to the stored one is no rule | choice | 2026-11-02 |
 | Edits to a Series | Written, not inferred | choice | 2026-11-02 |
@@ -48,6 +49,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Edits to a Series | An inherited time on a day of its own is the series' clock on that date | choice, built for 1.5.5 | 2026-11-08 |
 | Edits to a Series | A choice the Google side refuses moves the selection, never the whole change | choice, built for 1.5.5 | 2026-11-08 |
 | Edits to a Series | The day acted on's outcome is any row's | choice (the 2026-11-04 rule applied to one more row) | 2026-11-08 |
+| Edits to a Series | A delete of a repeating event sent with no scope is refused, as an edit is | owner's choice, built | 2026-11-28 |
 | What the Panel Says | A date is said once | choice | 2026-11-04 |
 | What the Panel Says | An all-day setting of its own | choice | 2026-11-04 |
 | What the Panel Says | A zone the device can't read | choice, with a planned safeguard | 2026-11-04 |
@@ -92,6 +94,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Relationships and Review | A link between two copies holds while they meet in time | choice | 2026-11-17 |
 | Relationships and Review | The person's word on a pair of duplicates is undone like any change | choice | 2026-11-17 |
 | Relationships and Review | Review previews a description as `Sanitize::toText` reads it | choice |   |
+| Relationships and Review | A Review notice is dismissed by one route and one function | choice, built; it completes "Every Review notice of a state can be dismissed, by one rule" above |   |
 | Sync and Storage | All-day series are stored in UTC | choice |   |
 | Sync and Storage | Too many wrong CalDAV passwords | choice |   |
 | Sync and Storage | Google access: detect and inform | choice | 2026-11-13 |
@@ -240,6 +243,14 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | Fetched record fields out of date are kept and marked stale, for one event as for all | choice (1.5.10) |   |
 | Sync and Storage | A window answered from the worker's cache only fills, and the session re-read after it is not a first load | owner's decision to fix both effects (1.5.10) |   |
 | Sync and Storage | The client's fallbacks for servers and tabs older than 1.0 are gone | choice under the rule that the oldest version an install may update from is 1.0 (1.5.10) |   |
+| Sync and Storage | Five writes are outside the pending gate, on purpose | choice, no code change | 2026-11-28 |
+| Sync and Storage | An answer set at Google has the line every write to Google has | defect fixed |   |
+| Sync and Storage | A read by id reads a 410 as gone, as a 404 | defect fixed | 2026-11-28 |
+| Sync and Storage | A delete of all events reaches the rows it snapshots, and no others | defect fixed |   |
+| Sync and Storage | Three dead branches are removed: the whole-event patch's calendar move, the old all-day form, and a field list nothing reads | choice, removal only |   |
+| Sync and Storage | Which series an id belongs to is read by the one inverse of the instance id | defect fixed; it adds to "An instance at Google is its series id, its form and its key, named by one function pair" above |   |
+| Sync and Storage | One answer to "can this entry be undone", for every place that offers an undo | choice, built | 2026-11-28 |
+| Sync and Storage | A day an undo does not bring back is named with what referred to it | defect fixed | 2027-01-06 |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |

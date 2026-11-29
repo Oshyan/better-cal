@@ -227,6 +227,8 @@ function argErrors(args, schema) {
 // ---------------------------------------------------------------------------
 
 const ISO = 'ISO8601 datetime with offset, e.g. 2026-08-01T19:00:00-07:00';
+// Said on the tools that write a time: the API refuses what does not exist with a 400 naming the field.
+const REAL_TIMES = ' A date or time that does not exist (30 February, hour 24) is refused, never moved to a nearby one.';
 const SCOPE = {
   type: 'string',
   enum: ['this', 'following', 'all'],
@@ -282,7 +284,7 @@ const TOOLS = [
   },
   {
     name: 'create_event',
-    description: 'Create an event. Returns the created occurrence (first instance when recurring).',
+    description: 'Create an event. Returns the created occurrence (first instance when recurring).' + REAL_TIMES,
     inputSchema: {
       type: 'object',
       properties: {
@@ -329,7 +331,7 @@ const TOOLS = [
   },
   {
     name: 'update_event',
-    description: 'Patch fields on an event by numeric eventId. For recurring events pass scope (and instanceStart for scope "this"/"following").',
+    description: 'Patch fields on an event by numeric eventId. For recurring events pass scope (and instanceStart for scope "this"/"following").' + REAL_TIMES,
     inputSchema: {
       type: 'object',
       properties: {
@@ -353,7 +355,7 @@ const TOOLS = [
   },
   {
     name: 'delete_event',
-    description: 'Delete an event by numeric eventId. For recurring events pass scope (and instanceStart for scope "this"/"following").',
+    description: 'Delete an event by numeric eventId. A recurring event needs scope: "this" or "following" with instanceStart, or "all" for every occurrence. Sent without a scope, a recurring event is refused and nothing is deleted. An event that does not repeat needs none.',
     inputSchema: {
       type: 'object',
       properties: {

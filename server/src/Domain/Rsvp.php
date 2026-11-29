@@ -282,11 +282,14 @@ final class Rsvp
         $entry = 0;
         $touched = $via === 'google' ? ['invite_json', 'status', 'attendance'] : ['invite_json', 'status'];
         // The CalDAV journal goes with it, so other clients see the answer.
-        $journal = function (?array $before = null, ?array $after = null, ?array $google = null) use ($userId, $eventId, $summary, $touched, $row, &$entry): void {
+        // An answer set at Google is a write to Google like any other, and its
+        // line is composed as theirs are (GoogleUndo::line: what was done,
+        // then the calendar), so its undo reads the same parts back.
+        $journal = function (?array $before = null, ?array $after = null, ?array $google = null, ?string $calendarName = null) use ($userId, $eventId, $summary, $touched, $row, &$entry): void {
             $undo = new Undo($this->db);
             $touches = array_map(static fn(string $col) => [Undo::keyOf('events', ['id' => $eventId]), $col], $touched);
             $entry = ActivityContext::with('rsvp', fn() => match (true) {
-                $google !== null => (new GoogleUndo($this->db, $undo))->record($userId, $eventId, $summary, $google, $touches),
+                $google !== null => (new GoogleUndo($this->db, $undo))->record($userId, $eventId, GoogleUndo::line($summary, (string) $calendarName), $google, $touches),
                 $before !== null && $after !== null => $undo->record($userId, 'event', $eventId, 'update', ['events' => [$before]], ['events' => [$after]], $summary),
                 default => $undo->record($userId, 'event', $eventId, 'update', null, null, $summary, touches: $touches),
             });
@@ -459,7 +462,7 @@ final class Rsvp
             // The answer decides Planned or Maybe again (Events::relationship),
             // over any choice made by hand since the last answer.
             $this->db->run("UPDATE events SET attendance = 'none' WHERE id = ? AND attendance IN ('going', 'interested')", [(int) $row['id']]);
-            $journal(google: $google);
+            $journal(google: $google, calendarName: (string) $calendar['name']);
         });
         ReviewQueue::holdGoogleAnswerLines($this->db, (int) $row['user_id'], (int) $row['id'], (string) $row['title'], (string) $calendar['name'], $sent['lines']);
         return ['sent' => true, 'reason' => null, 'message' => null] + ($keptFields !== [] ? ['keptFields' => $keptFields] : []);

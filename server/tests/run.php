@@ -1955,14 +1955,14 @@ $rdb->run('CREATE TABLE mail_admissions (id INTEGER PRIMARY KEY, user_id INTEGER
     checkEq('review mail limit: aggregate count and latest bounded context', [2, 'Another ticket', 'other@example.com'],
         [$notice['detail']['count'], $notice['detail']['latestSubject'], $notice['detail']['latestFrom']]);
     checkEq('review mail limit: kind-specific count', 1, $queue->openCount(1, BetterCal\Domain\ReviewQueue::KIND_MAIL_LIMIT));
-    checkEq('review mail limit: dismissing it never needs an event', 'dismissed', $queue->dismissMailLimit(1, $mailNotice)['status']);
+    checkEq('review mail limit: dismissing it never needs an event', 'dismissed', $queue->dismissNotice(1, $mailNotice)['status']);
     $modelNotice = $queue->holdModelLimit(1, 'model_calendar_hour', 'AI filter processing is temporarily paused.', '2026-10-08T12:00:00Z', 9, 'Concerts', 25);
     checkEq('review model limit: repeated deferral updates one bounded notice', $modelNotice,
         $queue->holdModelLimit(1, 'model_calendar_hour', 'AI filter processing is temporarily paused.', '2026-10-08T12:00:00Z', 9, 'Concerts', 10));
     $modelItem = array_values(array_filter($queue->listFor(1), static fn(array $i): bool => $i['kind'] === 'model_limit'))[0];
     checkEq('review model limit: aggregate keeps calendar and bounded latest batch context', [2, 9, 10],
         [$modelItem['detail']['count'], $modelItem['detail']['calendarId'], $modelItem['detail']['latestBatchSize']]);
-    checkEq('review model limit: dismissing it never needs an event', 'dismissed', $queue->dismissModelLimit(1, $modelNotice)['status']);
+    checkEq('review model limit: dismissing it never needs an event', 'dismissed', $queue->dismissNotice(1, $modelNotice)['status']);
 }
 
 // Phase 11 trigger-path reproduction: an unknown-UID METHOD:REQUEST reaches
@@ -2345,7 +2345,7 @@ $rdb->run('CREATE TABLE mail_admissions (id INTEGER PRIMARY KEY, user_id INTEGER
     checkEq('cancelled day of a dismissed series: skipped, saying the series was dismissed', ['skipped', null, 'the repeating event was dismissed in Review'],
         $applyA->invoke($mailA, 1, 'CANCEL', ['uid' => 'dismissed-series-uid'] + $earlyCancelOcc, 'UTC', ['messageId' => 'dismissed-cancel@example.test'] + $earlyMsg));
     $deletedSeriesId = (int) $queueA->accept(1, $queueA->holdNewInvitation(1, 'deleted-series-uid', $earlySeries, ['sequence' => 1] + $earlyInvite, 'organizer@example.test'))['eventId'];
-    $eventsA->deleteEvent(1, $deletedSeriesId, null, null);
+    $eventsA->deleteEvent(1, $deletedSeriesId, 'all', null);
     checkEq('cancelled day of a deleted series: skipped, saying the series was deleted', ['skipped', null, 'the repeating event was deleted from the calendar'],
         $applyA->invoke($mailA, 1, 'CANCEL', ['uid' => 'deleted-series-uid'] + $earlyCancelOcc, 'UTC', ['messageId' => 'deleted-cancel@example.test'] + $earlyMsg));
     $queueA->holdNewInvitation(1, 'dismissed-series-uid', ['title' => 'Planning call (new agenda)'] + $earlySeries, ['sequence' => 2] + $earlyInvite, 'organizer@example.test');
@@ -5961,8 +5961,6 @@ checkEq('all-day weekly in UTC unchanged', ['2026-08-31 00:00:00', '2026-09-02 0
     // 0.9.16: all-day events are stored as UTC dates, tzid UTC.
     $fCols = $fPatch->invoke($fEvents, ['all_day' => 0, 'tzid' => 'America/Los_Angeles', 'start_utc' => '2026-10-10 16:00:00', 'end_utc' => '2026-10-10 17:00:00'] + $fImported, ['allDay' => true, 'start' => '2026-10-10', 'end' => '2026-10-11']);
     checkEq('timed made all-day is stored as UTC dates', ['UTC', '2026-10-10 00:00:00', '2026-10-11 00:00:00'], [$fCols['tzid'] ?? null, $fCols['start_utc'] ?? null, $fCols['end_utc'] ?? null]);
-    $fCols = $fPatch->invoke($fEvents, ['tzid' => 'America/Los_Angeles', 'start_utc' => '2026-10-10 07:00:00', 'end_utc' => '2026-10-11 07:00:00', 'rrule' => null] + $fImported, ['title' => 'x']);
-    checkEq('an old local-midnight all-day event becomes UTC dates when edited', ['UTC', '2026-10-10 00:00:00', '2026-10-11 00:00:00'], [$fCols['tzid'] ?? null, $fCols['start_utc'] ?? null, $fCols['end_utc'] ?? null]);
     $fCols = $fPatch->invoke($fEvents, $fImported, ['title' => 'x']);
     check('a UTC all-day event edited keeps its dates untouched', !isset($fCols['start_utc']) && !isset($fCols['tzid']));
 
@@ -10052,22 +10050,21 @@ require __DIR__ . '/plugins.php';
             checkEq("all-day: $label -> June 2 midnight in $eventTz", '2026-06-02 00:00', $day($sent, $eventTz));
         }
     }
-    // Legacy clients: "+00:00 midnight" pushed through a local Date. Tabs that
-    // were open across the deploy still send these, and they mean the UTC date.
+    // A time of day that happens to be a UTC midnight is the sender's own
+    // date like any other time of day. Until 1.5.10 an instant within an hour
+    // of a UTC midnight was read as that UTC date, for tabs from before
+    // 0.9.16 that sent "+00:00 midnight" pushed through a local Date; no such
+    // tab can exist (the oldest version an install updates from is 1.0).
     foreach ([
-        'Pacific summer' => '2026-06-01T17:00:00-07:00',
-        'Pacific winter' => '2026-01-01T16:00:00-08:00',
-        'Berlin' => '2026-06-02T02:00:00+02:00',
-        'Tokyo' => '2026-06-02T09:00:00+09:00',
-        'Kolkata' => '2026-06-02T05:30:00+05:30',
-    ] as $label => $sent) {
-        $expected = str_starts_with($sent, '2026-01') ? '2026-01-02 00:00' : '2026-06-02 00:00';
-        checkEq("all-day legacy shift ($label) still lands on the intended date", $expected, $day($sent, 'UTC'));
-        checkEq("all-day legacy shift ($label), Pacific-zoned event", $expected, $day($sent, 'America/Los_Angeles'));
+        'Pacific summer' => ['2026-06-01T17:00:00-07:00', '2026-06-01 00:00'],
+        'Pacific winter' => ['2026-01-01T16:00:00-08:00', '2026-01-01 00:00'],
+        'Berlin' => ['2026-06-02T02:00:00+02:00', '2026-06-02 00:00'],
+        'Tokyo' => ['2026-06-02T09:00:00+09:00', '2026-06-02 00:00'],
+        'an hour before a UTC midnight' => ['2026-03-09T16:00:00-07:00', '2026-03-09 00:00'],
+    ] as $label => [$sent, $expected]) {
+        checkEq("all-day: a time of day at a UTC midnight ($label) is the date written", $expected, $day($sent, 'UTC'));
+        checkEq("all-day: a time of day at a UTC midnight ($label), Pacific-zoned event", $expected, $day($sent, 'America/Los_Angeles'));
     }
-    // A shift that crossed a DST change is an hour off the UTC midnight it means.
-    checkEq('all-day legacy shift across spring-forward (23:00Z)', '2026-03-10 00:00', $day('2026-03-09T16:00:00-07:00', 'UTC'));
-    checkEq('all-day legacy shift across fall-back (01:00Z)', '2026-11-03 00:00', $day('2026-11-02T17:00:00-08:00', 'UTC'));
     // Stored instant is midnight in the EVENT's zone.
     checkEq('all-day: Pacific event stored at 07:00Z in summer', '2026-06-02 07:00:00', Time::toDb(Time::parseAllDay('2026-06-02', 'America/Los_Angeles')));
     checkEq('all-day: Pacific event stored at 08:00Z in winter', '2026-01-02 08:00:00', Time::toDb(Time::parseAllDay('2026-01-02', 'America/Los_Angeles')));

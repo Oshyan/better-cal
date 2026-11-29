@@ -2303,7 +2303,7 @@ final class Undo
         while (true) {
             do {
                 $last = $this->db->one(
-                    "SELECT id, user_id, summary, details_json, format, before_json IS NULL AND after_json IS NULL AS log_only FROM mutations
+                    "SELECT id, user_id, summary, details_json, format, undone, created_at, (before_json IS NOT NULL OR after_json IS NOT NULL) AS has_snapshot FROM mutations
                      WHERE user_id = ? AND undone = 0 AND id < ? AND source IN $in ORDER BY id DESC LIMIT 1",
                     array_merge([$userId, $below], $params)
                 );
@@ -2320,9 +2320,15 @@ final class Undo
                 // recorded in an older format (JOURNAL_FORMAT), which can't be
                 // undone at all.
             } while ($this->takesBack($below) || GoogleUndo::seriesUndoOff($this->db, $last) || self::olderFormat($last)
-                || ((int) $last['log_only'] === 1 && $this->db->scalar('SELECT 1 FROM mutation_touches WHERE mutation_id = ? LIMIT 1', [$below]) === null));
+                || ((int) $last['has_snapshot'] === 0 && $this->db->scalar('SELECT 1 FROM mutation_touches WHERE mutation_id = ? LIMIT 1', [$below]) === null));
             try {
-                if ((int) $last['log_only'] === 1) {
+                // Whether the entry it lands on can be undone is the one
+                // answer Activity lists by (Activity::undoability): a change
+                // with nothing kept to put back, or one past the undo window
+                // whose snapshots the daily pass has not yet dropped, is
+                // refused here as the list shows it.
+                $details = json_decode((string) ($last['details_json'] ?? ''), true);
+                if (!Activity::undoability($last, is_array($details) ? $details : null, !GoogleUndo::seriesUndoOff($this->db, $last))[0]) {
                     throw HttpError::badRequest("The last change can't be undone here: " . $last['summary'], 'not_undoable');
                 }
                 return $this->undoById($userId, $below, false, $authority);
@@ -3181,7 +3187,7 @@ final class Undo
             }
             if ($now === null) {
                 if ($series !== null && $this->skipStands($entryId, $series, $before, $after, (string) $row['recurrence_instance_utc'])) {
-                    $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), [], 'gone');
+                    $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), $this->refersTo($before, (int) $row['id']), 'gone');
                     $before = self::withoutEvent($before, (int) $row['id']);
                 }
                 continue; // nothing holds its day now: the snapshot row comes back as it was
@@ -3312,7 +3318,7 @@ final class Undo
                 // leaves it: nothing to compose onto, so the row is not
                 // brought back (one the entry kept off the day goes with
                 // the entry), and what it held is named as removed.
-                $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), [], 'gone');
+                $dropped[] = Feeds::droppedDay($row, $series, Feeds::heldHere(OwnFields::stored($row), $row), $this->refersTo($before, (int) $row['id']), 'gone');
                 $before = self::withoutEvent($before, (int) $row['id']);
                 continue;
             }
@@ -3546,6 +3552,31 @@ final class Undo
             }
         }
         return $tables;
+    }
+
+    /**
+     * What refers to row $id, for naming a day an undo does not bring back
+     * (Feeds::droppedDay): what refers to it in the database now
+     * (OwnFields::references, as every other caller names it), and what the
+     * entry's snapshot holds for it and would have put back with it. A row
+     * the entry removed is not in the database, and what referred to it
+     * went with it (each cascades), so for such a row the snapshot is the
+     * only place its trip, its duplicate decisions and its plugin data are.
+     * Read by comparison: the rows of the reference tables that leaving the
+     * row out of $tables takes out (withoutEvent).
+     *
+     * @return list<string>
+     */
+    private function refersTo(array $tables, int $id): array
+    {
+        $refs = OwnFields::references($this->db, [$id])[$id] ?? [];
+        $without = self::withoutEvent($tables, $id);
+        foreach (OwnFields::REFERENCES as $kind => [$table]) {
+            foreach (array_keys(array_diff_key($tables[$table] ?? [], $without[$table] ?? [])) as $i) {
+                $refs[] = $kind . ':' . self::keyOf($table, $tables[$table][$i]);
+            }
+        }
+        return array_values(array_unique($refs));
     }
 
     /**

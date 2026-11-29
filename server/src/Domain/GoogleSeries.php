@@ -120,7 +120,6 @@ final class GoogleSeries
     private const READBACK_TRIES = 4;
     private const BACKOFF = [0.3, 0.6, 1.2];
     private const PAGES = 4;
-    private const FIELDS = ['title', 'description', 'location', 'status', 'start_utc', 'end_utc', 'all_day'];
 
     /** @var array<int,true> pending rows whose change the transaction open now saves (settle) */
     private array $settled = [];
@@ -853,8 +852,8 @@ final class GoogleSeries
         $row = $this->writer->rowByGoogleId((int) $calendar['id'], $googleId);
         if ($row !== null && $row['recurrence_parent_id'] !== null) {
             $row = $this->db->one('SELECT * FROM events WHERE id = ? AND deleted_at IS NULL', [(int) $row['recurrence_parent_id']]);
-        } elseif ($row === null && ($cut = strrpos($googleId, '_')) !== false) {
-            $row = $this->writer->rowByGoogleId((int) $calendar['id'], substr($googleId, 0, $cut));
+        } elseif ($row === null && ($instance = GoogleWriter::instanceOf($googleId)) !== null) {
+            $row = $this->writer->rowByGoogleId((int) $calendar['id'], $instance['series']);
         }
         if ($row === null || empty($row['google_event_id'])) {
             return [null, []];
@@ -1377,7 +1376,8 @@ final class GoogleSeries
                 try {
                     $items = [$send('GET', '/' . rawurlencode($googleId), null, null)];
                 } catch (HttpError $e) {
-                    if ((int) ($e->extra['googleStatus'] ?? 0) !== 404) {
+                    // Gone is the one reading of it (a 404 or a 410): no record, as found() gives null.
+                    if (!GoogleWriter::gone($e)) {
                         throw $e;
                     }
                 }

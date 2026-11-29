@@ -270,7 +270,7 @@ return static function (Db $db): void {
             $t->s->poll();
             checkEq('another poll at the same level: still one item, no new line', [['google_read_only'], 1], [$items($t), count($lines($t))]);
             $id = (int) $db->scalar("SELECT id FROM review_items WHERE user_id = ? AND status = 'open' AND kind = 'google_read_only'", [$t->u]);
-            (new ReviewQueue($db, $t->e))->dismissGoogleDifferences($t->u, $id);
+            (new ReviewQueue($db, $t->e))->dismissNotice($t->u, $id);
             $t->s->poll();
             checkEq('dismissed; another poll at the same level: nothing opened again, no new line', [[], ['google_read_only'], 1],
                 [$items($t), $items($t, 'dismissed'), count($lines($t))]);

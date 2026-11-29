@@ -18,6 +18,7 @@ import { REL_KINDS, showRelFromConfig } from '../lib/relfilter.js';
 import { VIEW_LABELS } from './commanddefs.js';
 import { timeChange, listWords } from '../lib/changeline.js';
 import { openSeriesChange, seriesPlans, planOfError } from './serieschange.js';
+import { seriesScopes } from './scopes.js';
 import { sendEventChange, CANCELLED, keptOf, failWords, sameItem } from './googlechange.js';
 import { stoppedWords, whereWords, useSeriesWords, stillOwnWords } from '../lib/planwords.js';
 
@@ -470,21 +471,23 @@ export async function resizeEvent({ instanceId, newStart, newEnd, scope }) {
   }
 }
 
-// A drop on a series occurrence with its scope picked (App.js): "All
-// events" and "This and following" wait for the series dialog
-// (SeriesDialog.js), its block drawn pending where it was dropped; "This
-// event" acts at once, as before. rescope(): the scope chooser again, for
-// the dialog's "Change scope".
-export function seriesDrop(kind, occ, p, scope, rescope = null) {
+// A drop on an occurrence of a repeating event (App.js): the series dialog
+// (SeriesDialog.js) at once, its block drawn pending where it was dropped,
+// with the scope as a switch in the dialog and "This event" chosen. One
+// question in one place: it was a chip at the drop point and then the
+// dialog elsewhere, each with its own confirming button. "This event"
+// confirmed acts as it always did; another scope shows its plan first.
+// With `scope` (a server without series plans, where App.js still asks at
+// the drop point) the change is made at once, as before 1.5.0.
+export function seriesDrop(kind, occ, p, scope = null) {
   const act = kind === 'resize' ? resizeEvent : moveEvent;
-  // A server without series plans takes the change at once, as before 1.5.0.
-  if ((scope !== 'all' && scope !== 'following') || !seriesPlans()) return act({ ...p, scope });
+  if (scope || !seriesPlans()) return act({ ...p, scope: scope || 'this' });
+  const { scopes, why } = seriesScopes(occ);
   openSeriesChange({
-    kind, occ, scope,
+    kind, occ, scope: 'this', scopes, why,
     body: { start: p.newStart, end: p.newEnd },
     pending: { start: p.newStart, end: p.newEnd },
     apply: (s) => act({ ...p, scope: s }),
-    rescope,
     onDone: (res) => followSplitLater(occ, res),
   });
   return null;

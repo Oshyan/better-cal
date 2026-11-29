@@ -18,8 +18,9 @@ import { planView } from '../lib/seriesplan.js';
 import { COARSE_QUERY } from '../lib/breakpoints.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
 import { attachScrollRail } from '../ui/scrollrail.js';
+import { SCOPE_LABELS } from '../lib/planwords.js';
 import {
-  confirmSeriesChange, cancelSeriesChange, onlyThisOne, pickSeriesOption, changeSeriesScope,
+  confirmSeriesChange, cancelSeriesChange, onlyThisOne, pickSeriesOption, changeSeriesScope, setSeriesScope,
 } from './serieschange.js';
 
 /** host: 'calendar' draws drags and resizes, 'editor' an editor save. */
@@ -46,8 +47,11 @@ function SeriesPanel({ sc }) {
   const view = planView(sc.plan, {
     kind: sc.kind, title: sc.title, calendar: calendar ? calendar.name : '', scope: sc.scope, choices: sc.choices,
     fields: sc.fields, edits: Object.keys(sc.body || {}), newTitle: (sc.body && sc.body.title) || '',
-    changed: sc.changed, refYear: new Date().getFullYear(),
+    changed: sc.changed, refYear: new Date().getFullYear(), moved: sc.moved,
   });
+  // A drag or a resize chooses its scope here, by a switch; any other change
+  // chose it where it was made, and "Change scope" goes back there.
+  const scopes = sc.scopes && sc.scopes.length > 1 ? sc.scopes : null;
   const busy = sc.status === 'loading' || sc.status === 'refreshing' || sc.status === 'committing';
   const canConfirm = !busy && view.canConfirm;
 
@@ -81,20 +85,30 @@ function SeriesPanel({ sc }) {
     return attachScrollRail(el);
   }, []);
 
-  return html`<div class="bc-sd-lane" data-layer=""><div class="bc-sd" ref=${rootRef} role="dialog" aria-label=${view.heading} tabIndex="-1">
+  return html`<div class="bc-sd-lane" data-layer=""><div class=${'bc-sd' + (scopes ? ' bc-sd-over' : '')} ref=${rootRef} role="dialog" aria-label=${view.heading} tabIndex="-1">
     <div class="bc-sd-head">
       <div class="bc-sd-head-row">
         <span class="bc-sd-title">${view.title}</span>
-        <button type="button" class="bc-btn bc-sd-small" onClick=${() => changeSeriesScope()}>Change scope</button>
+        ${!scopes && html`<button type="button" class="bc-btn bc-sd-small" onClick=${() => changeSeriesScope()}>Change scope</button>`}
       </div>
       <div class="bc-sd-series" title=${view.series}>
         <span class="bc-cal-dot bc-sd-disc" style=${calendar && calendar.color ? '--cal:' + calendar.color : ''}></span>
         <span class="bc-sd-series-text">${view.series}</span>
       </div>
       ${view.started && html`<div class="bc-sd-started">${view.started}</div>`}
+      ${scopes && html`<div class="bc-seg bc-sd-scopes" role="group" aria-label="Which events">
+        ${scopes.map((s) => html`<button key=${s} type="button" class=${'bc-seg-btn' + (sc.scope === s ? ' is-active' : '')}
+          aria-pressed=${sc.scope === s ? 'true' : 'false'} disabled=${sc.status === 'committing'}
+          onClick=${() => setSeriesScope(s)}>${SCOPE_LABELS[s]}</button>`)}
+      </div>`}
+      ${scopes && sc.why && html`<div class="bc-sd-r2">${sc.why}</div>`}
     </div>
     <div class="bc-sd-body bc-scroll-edges" ref=${bodyRef}>
-      ${!sc.plan ? html`<p class="bc-sd-working" role="status">${view.working}</p>`
+      ${view.only ? html`<div class="bc-sd-plan">
+          <${Block} label="Change">${view.change && html`<div class="bc-sd-r1 bc-sd-dates">${view.change}</div>`}<//>
+          <${Block} label="Note">${view.notes.map((n) => html`<div key=${n} class="bc-sd-r2">${n}</div>`)}<//>
+        </div>`
+        : !sc.plan ? html`<p class="bc-sd-working" role="status">${view.working}</p>`
         : html`<${PlanBlocks} view=${view} openGroups=${openGroups} onToggle=${toggleGroup} working=${busy} />`}
     </div>
     <div class="bc-sd-actions">

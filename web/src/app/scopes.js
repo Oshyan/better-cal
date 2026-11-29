@@ -34,13 +34,13 @@ const CHIP_LABELS = { this: 'This event', following: 'This + following' };
  * at a drop point: the occurrence's scopes as buttons, and the reason for
  * one left out as its note. cb(scope) gets null for Cancel.
  */
-export function scopeDropChoice(at, occ, cb, { allLabel = 'All events' } = {}) {
+export function scopeDropChoice(at, occ, cb) {
   const { scopes, why } = seriesScopes(occ);
   const cal = occ ? state.calendars.find((c) => c.id === occ.calendarId) : null;
   return {
     x: at.x, y: at.y,
     title: cal && cal.provider === 'google' ? 'Repeating event (goes to Google Calendar)' : 'Repeating event',
-    options: [...scopes.map((s) => ({ label: CHIP_LABELS[s] || allLabel, value: s })), { label: 'Cancel', value: null }],
+    options: [...scopes.map((s) => ({ label: CHIP_LABELS[s] || 'All events', value: s })), { label: 'Cancel', value: null }],
     note: why,
     cb,
   };

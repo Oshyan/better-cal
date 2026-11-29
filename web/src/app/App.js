@@ -54,7 +54,6 @@ import { seriesPlans } from './serieschange.js';
 
 // "All events…" opens the series dialog; a server without series plans
 // takes the change at once, as before, so the chip says so.
-const seriesAllLabel = () => (seriesPlans() ? 'All events…' : 'All events');
 import { SystemBanner, WorkerBanner } from './system.js';
 import { UpdateBanner, OfflineBanner, AppReloadBanner } from './updates.js';
 import { Login } from './Login.js';
@@ -641,14 +640,23 @@ export function App() {
   }, []);
   const onDropToTrip = useCallback((occ, tripOcc) => { attachToTrip(tripOcc, occ); }, []);
 
-  // GCal-style scope chip for direct manipulation of repeating events: every
-  // drag that would silently edit "this occurrence" asks which occurrences it
-  // means, at the drop point. The editor keeps its own scope select.
-  // The scopes offered are the occurrence's (scopes.js). "All events…" on a
-  // drag or resize opens the series dialog (SeriesDialog.js), hence its ellipsis.
-  const promptScopeAt = useCallback((at, cb, occ, allLabel = 'All events') => {
-    set({ dropChoice: scopeDropChoice(at, occ, (v) => { if (v) cb(v); }, { allLabel }) });
+  // The scope chip at a drop point, for a drop onto a calendar or of a
+  // person onto a repeating event: which of its events the drop means. Those
+  // changes are made at once for most answers, and show the series dialog
+  // only when their plan needs someone. A move or a resize asks in the
+  // dialog itself (dropOnSeries). The scopes offered are the occurrence's
+  // (scopes.js). The editor keeps its own scope select.
+  const promptScopeAt = useCallback((at, cb, occ) => {
+    set({ dropChoice: scopeDropChoice(at, occ, (v) => { if (v) cb(v); }) });
   }, []);
+
+  // A drag or a resize of a repeating event: the series dialog at once, the
+  // scope chosen in it (actions.js seriesDrop). Only a server without series
+  // plans still asks at the drop point and acts on the answer.
+  const dropOnSeries = useCallback((kind, occ, p) => {
+    if (seriesPlans()) seriesDrop(kind, occ, p);
+    else promptScopeAt(p.at, (scope) => seriesDrop(kind, occ, p, scope), occ);
+  }, [promptScopeAt]);
 
   const onDropToCalendar = useCallback((occ, calendarId, at) => {
     // Option/Alt: copy onto that calendar instead of moving there.
@@ -669,11 +677,9 @@ export function App() {
     // Option/Alt held at the drop: a copy there, the original stays.
     if (p.at && p.at.copy) { copyEventAt(p); return; }
     const occ = state.occ.get(p.instanceId);
-    // "Change scope" in the series dialog asks again, at the same drop point.
-    const ask = () => promptScopeAt(p.at, (scope) => seriesDrop('drag', occ, p, scope, ask), occ, seriesAllLabel());
-    if (occ && occ.recurring && p.at) { ask(); return; }
+    if (occ && occ.recurring && p.at) { dropOnSeries('drag', occ, p); return; }
     moveEvent(p);
-  }, [promptScopeAt]);
+  }, [dropOnSeries]);
 
   const onResizeEventW = useCallback((p) => {
     // Availability bands resize through their span endpoint: shift only the
@@ -694,10 +700,9 @@ export function App() {
       return;
     }
     const occ = state.occ.get(p.instanceId);
-    const ask = () => promptScopeAt(p.at, (scope) => seriesDrop('resize', occ, p, scope, ask), occ, seriesAllLabel());
-    if (occ && occ.recurring && p.at) { ask(); return; }
+    if (occ && occ.recurring && p.at) { dropOnSeries('resize', occ, p); return; }
     resizeEvent(p);
-  }, [promptScopeAt]);
+  }, [dropOnSeries]);
 
   const onRequestWindow = useCallback(({ start, end }) => { loadWindow(start, end); }, []);
   // A move (Today, Next, a jump) to a day already on screen sends no new
@@ -807,16 +812,11 @@ export function App() {
   const onReschedMove = useCallback(({ instanceId, newStart, newEnd, targetKey, x, y }) => {
     exitReschedule();
     const occ = state.occ.get(instanceId);
-    const ask = () => promptScopeAt({ x, y }, land, occ, seriesAllLabel());
-    const land = (scope) => {
-      if ((scope === 'all' || scope === 'following') && occ) seriesDrop('drag', occ, { instanceId, newStart, newEnd, at: { x, y } }, scope, ask);
-      else moveEvent({ instanceId, newStart, newEnd, scope });
-      jumpToDate(targetKey, instanceId); // return the view to where the event now is
-    };
-    // A series asks which occurrences, at the confirm chip, like a grid drop.
-    if (occ && occ.recurring && x != null) { ask(); return; }
-    land(undefined);
-  }, [promptScopeAt]);
+    // A repeating event asks which of its events, like a grid drop.
+    if (occ && occ.recurring && x != null) dropOnSeries('drag', occ, { instanceId, newStart, newEnd, at: { x, y } });
+    else moveEvent({ instanceId, newStart, newEnd });
+    jumpToDate(targetKey, instanceId); // return the view to where the event now is
+  }, [dropOnSeries]);
   const onJumpMonth = useCallback((firstKey) => jumpToDate(firstKey), []);
 
   // Pages (Settings, People, Review, ...) take a history entry, so Back

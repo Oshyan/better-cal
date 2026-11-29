@@ -6588,7 +6588,7 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
 {
   const realFetch = globalThis.fetch;
   const { seriesDrop } = await import('../src/app/actions.js');
-  const { pickSeriesOption, confirmSeriesChange, cancelSeriesChange, onlyThisOne, changeSeriesScope } = await import('../src/app/serieschange.js');
+  const { pickSeriesOption, confirmSeriesChange, cancelSeriesChange, onlyThisOne, setSeriesScope } = await import('../src/app/serieschange.js');
   const { planView } = await import('../src/lib/seriesplan.js');
   const { state: st, set: put } = await import('../src/app/store.js');
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -6632,12 +6632,15 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
     days: [], refusals: [], notes: [],
   });
 
+  // A drop, then "All events" on the dialog's scope switch.
+  const dropAll = (kind, o, p) => { seriesDrop(kind, o, p); setSeriesScope('all'); };
+
   // 1. All events: the dialog opens at once, the block pending where dropped,
   // and the preview is the drag's fields with preview: true.
   reset();
   let gate;
   answer = (body) => (body.preview ? new Promise((r) => { gate = () => r(json({ plan: groupPlan('h1') })); }) : json({ ok: true }));
-  seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'all');
+  dropAll('drag', st.occ.get(occ.instanceId), drop);
   await tick();
   const shown = () => st.occ.get(occ.instanceId);
   eq('series drag: the block waits where it was dropped, drawn pending', [shown().start, shown().seriesPending], [drop.newStart, true]);
@@ -6671,7 +6674,7 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
   eq('series drag: the block is drawn solid where it was dropped', [shown().start, !!shown().seriesPending], [drop.newStart, false]);
   eq('series drag: the toast stays short', st.toasts.slice(toastsBefore).map((t) => [t.title, t.text]), [['Sample choir', 'Moved all events']]);
   answer = () => json({ plan: groupPlan('h9') });
-  seriesDrop('drag', shown(), { ...drop, newStart: '2027-03-11T19:00:00-08:00', newEnd: '2027-03-11T20:30:00-08:00' }, 'all');
+  dropAll('drag', shown(), { ...drop, newStart: '2027-03-11T19:00:00-08:00', newEnd: '2027-03-11T20:30:00-08:00' });
   await tick();
   cancelSeriesChange();
   eq('series drag: a second drag cancelled before the refresh goes back to the landed one, solid', [shown().start, !!shown().seriesPending], [drop.newStart, false]);
@@ -6679,7 +6682,7 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
   // 4. Cancel puts the block back and sends nothing more.
   reset();
   answer = () => json({ plan: groupPlan('h4') });
-  seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'all');
+  dropAll('drag', st.occ.get(occ.instanceId), drop);
   await tick();
   cancelSeriesChange();
   eq('series drag: cancel puts the block back, nothing written', [shown().start, !!shown().seriesPending, st.seriesChange, sent.length], [occ.start, false, null, 1]);
@@ -6687,7 +6690,7 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
   // 5. Refused: the reasons, no confirm, nothing written.
   reset();
   answer = () => json({ error: { code: 'series_refused', message: 'Refused', plan: { hash: 'r1', refusals: [{ code: 'weekno', words: 'Server words' }] } } }, 422);
-  seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'all');
+  dropAll('drag', st.occ.get(occ.instanceId), drop);
   await tick();
   const refusedView = planView(st.seriesChange.plan, {});
   eq('series drag: a refusal shows its reason by its code, with no confirm', [refusedView.refused, refusedView.canConfirm], ['This repeat counts weeks of the year, so its days can\u2019t follow a drag.', false]);
@@ -6703,7 +6706,7 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
   reset();
   answer = () => json({ error: { code: 'server', message: 'Down for a moment' } }, 500);
   const before7 = st.toasts.length;
-  seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'all');
+  dropAll('drag', st.occ.get(occ.instanceId), drop);
   await tick();
   eq('series drag: a failed preview puts the block back and says why', [st.seriesChange, shown().start, st.toasts.slice(before7).map((t) => t.text)], [null, occ.start, ['Move failed: Down for a moment']]);
 
@@ -6714,20 +6717,59 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
   eq('series drag: this event moves at once', [st.seriesChange, sent.length, sent[0].scope, sent[0].preview], [null, 1, 'this', undefined]);
   reset();
   answer = (body) => (body.preview ? json({ plan: { ...groupPlan('z1'), groups: [] } }) : json({ ok: true }));
-  seriesDrop('resize', st.occ.get(occ.instanceId), { ...drop, newStart: occ.start }, 'all');
+  dropAll('resize', st.occ.get(occ.instanceId), { ...drop, newStart: occ.start });
   await tick();
   eq('series resize: through the dialog too, named for what it does', [st.seriesChange.kind, planView(st.seriesChange.plan, { kind: 'resize' }).action, sent[0].preview], ['resize', 'Change all events', true]);
   cancelSeriesChange();
 
-  // 9. "Change scope": the preview cancelled, the block back where it was,
-  // and the scope chooser asked again; nothing more is sent.
+  // 9. One question in one place: the drop opens the dialog itself, with the
+  // scope as a switch, "This event" chosen and nothing asked of the server.
   reset();
-  answer = () => json({ plan: groupPlan('c1') });
-  let asked = 0;
-  seriesDrop('drag', st.occ.get(occ.instanceId), drop, 'all', () => { asked++; });
+  answer = (body) => (body.preview ? json({ plan: groupPlan('c1') }) : json({ ok: true, scope: body.scope }));
+  seriesDrop('drag', st.occ.get(occ.instanceId), drop);
   await tick();
-  changeSeriesScope();
-  eq('series drag: Change scope cancels the preview, puts the block back and asks the scope again', [st.seriesChange, shown().start, !!shown().seriesPending, asked, sent.length], [null, occ.start, false, 1, 1]);
+  const thisView = () => planView(st.seriesChange.plan, { kind: st.seriesChange.kind, scope: st.seriesChange.scope, moved: st.seriesChange.moved });
+  eq('series drop: the dialog opens on This event, ready, with no request and the block pending where dropped',
+    [st.seriesChange.scope, st.seriesChange.scopes, st.seriesChange.status, sent.length, st.dropChoice, shown().start, shown().seriesPending],
+    ['this', ['this', 'following', 'all'], 'ready', 0, null, drop.newStart, true]);
+  eq('series drop: This event says what moves and that the rest stay, and can be confirmed',
+    [thisView().title, thisView().action, /^\w{3} \d+, 2027 → \w{3} \d+, 2027$/.test(thisView().change), thisView().notes, thisView().canConfirm],
+    ['Move this event', 'Move this event', true, ['The other days stay as they are.'], true]);
+  setSeriesScope('following');
+  eq('series drop: another scope asks for its plan in the same dialog, confirm off meanwhile',
+    [st.seriesChange.scope, st.seriesChange.status, thisView().canConfirm, thisView().title], ['following', 'loading', false, 'Move this and following']);
+  await tick();
+  eq('series drop: the preview is for the scope picked', [sent.length, sent[0].scope, sent[0].preview, st.seriesChange.status], [1, 'following', true, 'ready']);
+  pickSeriesOption('rule', 'pattern');
+  await tick();
+  setSeriesScope('all');
+  await tick();
+  eq('series drop: a pick made for one scope is not carried to another', [sent[2].scope, sent[2].plan, st.seriesChange.choices], ['all', undefined, {}]);
+  // Back to This event while a plan is on its way: the late answer is dropped.
+  let late;
+  answer = (body) => (body.preview ? new Promise((r) => { late = () => r(json({ plan: groupPlan('late') })); }) : json({ ok: true, scope: body.scope }));
+  setSeriesScope('following');
+  setSeriesScope('this');
+  late();
+  await tick();
+  eq('series drop: back on This event, a plan still on its way is dropped', [st.seriesChange.scope, st.seriesChange.plan, st.seriesChange.status, shown().seriesPending], ['this', null, 'ready', true]);
+  const sentBefore = sent.length;
+  await confirmSeriesChange();
+  await tick();
+  eq('series drop: confirming This event moves the one day, as it always did',
+    [st.seriesChange, sent.length - sentBefore, sent[sent.length - 1].scope, sent[sent.length - 1].plan, sent[sent.length - 1].preview, shown().start, !!shown().seriesPending],
+    [null, 1, 'this', undefined, undefined, drop.newStart, false]);
+  // Cancel from This event: the block goes back, nothing is sent.
+  reset();
+  seriesDrop('drag', st.occ.get(occ.instanceId), drop);
+  cancelSeriesChange();
+  eq('series drop: cancel on This event puts the block back and sends nothing', [st.seriesChange, shown().start, !!shown().seriesPending, sent.length], [null, occ.start, false, 0]);
+  // A change whose scope was chosen elsewhere (the editor) has no switch, and a scope not offered is not taken.
+  seriesDrop('drag', st.occ.get(occ.instanceId), drop);
+  put({ seriesChange: { ...st.seriesChange, scopes: ['this', 'all'] } });
+  setSeriesScope('following');
+  eq('series drop: a scope that is not offered is not taken', st.seriesChange.scope, 'this');
+  cancelSeriesChange();
 
   put({ seriesChange: null });
   st.occ.clear();
@@ -7140,7 +7182,7 @@ console.log('--- the scopes an occurrence has, one rule for every chooser (1.5.1
   eq('drop chip: local, three scopes and Cancel, no note', [chip(local).options.map((x) => x.value), chip(local).note], [['this', 'following', 'all', null], null]);
   eq('drop chip: Google, three scopes too, no note, the title says the change goes to Google and nothing about undo', [chip(google).options.map((x) => x.value), chip(google).note, chip(google).title],
     [['this', 'following', 'all', null], null, 'Repeating event (goes to Google Calendar)']);
-  eq('drop chip: the all label the caller gives', chip(local, { allLabel: 'All events…' }).options.map((x) => x.label), ['This event', 'This + following', 'All events…', 'Cancel']);
+  eq('drop chip: its labels', chip(local).options.map((x) => x.label), ['This event', 'This + following', 'All events', 'Cancel']);
 
   // The delete, answer and new-time row.
   const texts = (v) => (v == null || v === false ? [] : typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(texts) : v.props ? texts(v.props.children) : []);

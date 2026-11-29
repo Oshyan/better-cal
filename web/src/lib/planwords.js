@@ -359,7 +359,11 @@ export function verbOf(kind, edits = []) {
   if (kind === 'editor' && edits.length === 1 && edits[0] === 'title') return 'Rename';
   return 'Change';
 }
-export const titleWords = (verb, scope) => verb + (scope === 'following' ? ' this and following' : ' all events');
+export const titleWords = (verb, scope) => verb + (scope === 'this' ? ' this event' : scope === 'following' ? ' this and following' : ' all events');
+/** The scope switch at the top of the panel (a drag or a resize): its three choices, in order. */
+export const SCOPE_LABELS = { this: 'This event', following: 'This and following', all: 'All events' };
+/** Under a change to this event only: what the rest of the repeating event does. */
+export const ONLY_THIS_NOTE = 'The other days stay as they are.';
 export const actionWords = (verb, count, scope) => (scope === 'following' ? titleWords(verb, scope) : count == null ? verb + ' all events' : verb + ' ' + plural(count, 'event', 'events'));
 export const onlyThisWords = (verb) => verb + ' only this one';
 /** Header line 2: "'Sample practice' on Practice". */

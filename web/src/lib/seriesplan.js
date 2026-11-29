@@ -8,6 +8,7 @@
 // server's `words` fields are for API callers and are never read here.
 
 import * as W from './planwords.js';
+import { timeChange } from './changeline.js';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -148,6 +149,11 @@ export function planView(plan, ctx = {}) {
     count: null,
     canConfirm: false,
   };
+  // This event only: no plan is worked out, the change is the one day's own.
+  if (ctx.scope === 'this') {
+    const line = ctx.moved ? timeChange(ctx.moved.before, ctx.moved.after) : '';
+    return { ...view, loading: false, only: true, change: line, notes: [W.ONLY_THIS_NOTE], canConfirm: true };
+  }
   if (!plan) return view;
   const picked = chosen(plan, ctx.choices);
   const days = plan.days || [];

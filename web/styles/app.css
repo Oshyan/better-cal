@@ -1181,6 +1181,15 @@ body.bc-drag-copy .bc-drag-ghost::after {
   border-radius: var(--radius); box-shadow: var(--shadow);
   display: flex; flex-direction: column; font-size: 13px; line-height: 1.4; outline: none;
 }
+/* Opened by a drag or a resize, with the scope switch in its header: over
+   the calendar, centred across its lane, its top edge fixed so the switch
+   stays under the pointer while the body under it changes with the scope. */
+@container bc-sd-lane (min-width: 504px) {
+  .bc-sd.bc-sd-over { right: auto; bottom: auto; left: 50%; top: 16%; transform: translateX(-50%); max-height: calc(84% - 12px); }
+}
+.bc-sd-scopes { justify-self: start; margin-top: 4px; }
+.bc-sd-scopes .bc-seg-btn { font: inherit; color: var(--fg); cursor: pointer; }
+.bc-sd-scopes .bc-seg-btn.is-active { color: var(--accent-fg); }
 /* Header: the action and Change scope on one line, the series and its calendar on the next. */
 .bc-sd-head { display: grid; gap: 4px; padding: 10px 12px 8px; border-bottom: 1px solid var(--border); flex: none; }
 .bc-sd-head-row { display: flex; align-items: center; gap: 10px; }
@@ -1251,6 +1260,7 @@ body.bc-drag-copy .bc-drag-ghost::after {
   .bc-sd-body { padding: 0 14px; }
   .bc-sd-block { grid-template-columns: 104px minmax(0, 1fr); }
   .bc-sd-small { min-height: 36px; }
+  .bc-sd-scopes .bc-seg-btn { min-height: 36px; padding: 6px 12px; }
   .bc-sd-opt { padding: 4px 0; }
   .bc-sd-actions { padding: 8px 14px max(8px, env(safe-area-inset-bottom)); }
   .bc-sd-actions .bc-btn { min-height: 40px; padding: 6px 16px; }

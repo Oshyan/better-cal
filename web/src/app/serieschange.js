@@ -10,7 +10,12 @@
 // the same flow with scope 'following' (a split: its plan says what the
 // events before the day become, then the part from it), and so are delete
 // following and an answer from a day on, each through its own route.
-// "This event" keeps its old path, from the scope chooser.
+//
+// A drag or a resize of a repeating event opens the same dialog at once,
+// with the scope as a switch at its top (`scopes`), "This event" chosen:
+// one question, in one place. "This event" needs no plan and keeps its old
+// path (`apply('this')`) when confirmed; choosing another scope asks for
+// that scope's plan in the same dialog (setSeriesScope).
 
 import { state, set, toast, patchOccurrence, restoreOccurrence, localSaved, invalidateRecords } from './store.js';
 import { api, entriesOf, refreshWindow } from './api.js';
@@ -72,9 +77,12 @@ function send(sc, extra) {
  * Every date and time in the panel is in the plan's zone (planZone), never
  * the occurrence's. scope: 'all' or 'following'; route: {method, path} for
  * a change that isn't a PATCH of the event (kind 'delete' or 'answer');
- * done: the toast's words after a commit.
+ * done: the toast's words after a commit. scopes: the scopes offered as a
+ * switch in the panel (a drag or a resize; needs apply), and scope may then
+ * be 'this', which asks for no plan. why: the reason a scope is not
+ * offered, shown under the switch.
  */
-export function openSeriesChange({ kind, occ, body, pending = null, apply = null, rescope = null, onDone = null, fields = [], quiet = false, scope = 'all', route = null, done = null }) {
+export function openSeriesChange({ kind, occ, body, pending = null, apply = null, rescope = null, onDone = null, fields = [], quiet = false, scope = 'all', route = null, done = null, scopes = null, why = null }) {
   if (!occ || !seriesPlans()) return null;
   const id = ++dialogs;
   const before = pending ? patchOccurrence(occ.instanceId, { start: pending.start, end: pending.end, seriesPending: true }) : null;
@@ -85,16 +93,31 @@ export function openSeriesChange({ kind, occ, body, pending = null, apply = null
       // with a title of its own (its occurrence names its series).
       title: occ.seriesTitle || occ.title || 'Untitled event',
       google: google(occ),
-      scope, route, done,
+      scope, route, done, scopes, why,
+      // What a drag or a resize changes, for the one line "This event" shows.
+      moved: pending ? { before: { start: occ.start, end: occ.end, allDay: occ.allDay }, after: { start: pending.start, end: pending.end, allDay: occ.allDay } } : null,
       plan: null,
       choices: {},
-      status: 'loading',
+      status: scope === 'this' ? 'ready' : 'loading',
       changed: false,
       hidden: !!quiet,
     },
   });
-  requestPlan(id);
+  if (scope !== 'this') requestPlan(id);
   return id;
+}
+
+/**
+ * The scope switch: the same change for another scope, in the same dialog.
+ * "This event" has no plan; any other asks for its own, and what was picked
+ * for the scope before is dropped with that scope's plan.
+ */
+export function setSeriesScope(scope) {
+  const sc = state.seriesChange;
+  if (!sc || sc.status === 'committing' || sc.scope === scope || !(sc.scopes || []).includes(scope)) return;
+  seq++; // an answer for the scope before is dropped
+  set({ seriesChange: { ...sc, scope, plan: null, choices: {}, changed: false, status: scope === 'this' ? 'ready' : 'loading' } });
+  if (scope !== 'this') requestPlan(sc.id);
 }
 
 async function requestPlan(id) {
@@ -166,6 +189,7 @@ export function changeSeriesScope() {
 export async function confirmSeriesChange() {
   const sc = state.seriesChange;
   if (!sc || sc.status === 'committing') return false;
+  if (sc.scope === 'this') return onlyThisOne();
   const plan = sc.plan;
   if (sc.status !== 'ready' || !plan || (!plan.hash && !plan.whole) || planRefusal(plan)) return false;
   const id = sc.id;

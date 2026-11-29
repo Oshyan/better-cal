@@ -45,17 +45,11 @@ final class TrustedDevices
         if ($token === null || preg_match('/^[A-Za-z0-9_-]{43}$/', $token) !== 1) {
             return null;
         }
-        try {
-            $id = $this->db->scalar(
-                'SELECT d.id FROM trusted_devices d JOIN users u ON u.id = d.user_id
-                 WHERE d.token_hash = ? AND u.email = ? AND d.expires_at > ?',
-                [hash('sha256', $token), trim($email), Time::toDb($now ?? Time::nowUtc())]
-            );
-        } catch (\PDOException $e) {
-            // Before migration 030 has run: no device vouches, which is how
-            // things were before this existed. Never a reason to refuse.
-            return null;
-        }
+        $id = $this->db->scalar(
+            'SELECT d.id FROM trusted_devices d JOIN users u ON u.id = d.user_id
+             WHERE d.token_hash = ? AND u.email = ? AND d.expires_at > ?',
+            [hash('sha256', $token), trim($email), Time::toDb($now ?? Time::nowUtc())]
+        );
         return $id === null ? null : (int) $id;
     }
 
@@ -104,12 +98,8 @@ final class TrustedDevices
     /** Forget every browser of this account but one ("sign out everywhere else"). Returns how many. */
     public function forgetAllExcept(int $userId, ?int $keepId): int
     {
-        try {
-            return $keepId === null
-                ? $this->db->run('DELETE FROM trusted_devices WHERE user_id = ?', [$userId])->rowCount()
-                : $this->db->run('DELETE FROM trusted_devices WHERE user_id = ? AND id <> ?', [$userId, $keepId])->rowCount();
-        } catch (\PDOException $e) {
-            return 0;
-        }
+        return $keepId === null
+            ? $this->db->run('DELETE FROM trusted_devices WHERE user_id = ?', [$userId])->rowCount()
+            : $this->db->run('DELETE FROM trusted_devices WHERE user_id = ? AND id <> ?', [$userId, $keepId])->rowCount();
     }
 }

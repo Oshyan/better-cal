@@ -199,6 +199,8 @@ function undoJournal(\BetterCal\Infra\Db $db): void
     (require __DIR__ . '/../migrations/077_journal_format.php')($db);
     (require __DIR__ . '/../migrations/082_mutations_token.php')($db);
     $db->run('CREATE TABLE mutation_calendar_refs (mutation_id INTEGER NOT NULL, calendar_id INTEGER NOT NULL, PRIMARY KEY (mutation_id, calendar_id))');
+    // Every journaled writer asks the move guard (CalendarMoveGuard) about its calendars.
+    $db->run('CREATE TABLE IF NOT EXISTS calendar_moves (id INTEGER PRIMARY KEY, calendar_id INTEGER, status TEXT, cancelled_at TEXT)');
 }
 
 /** What hangs off events (tags, people, trip links, duplicate decisions, plugin data), for a setup whose events can be removed. */
@@ -11256,12 +11258,6 @@ checkEq('google sync: without a synctoken the poll applies as before', false,
     checkEq('subscription authority: owner and live token continue; expired, legacy and wrong-user token pause', [
         ['active', 'owner'], ['active', 'token'], ['paused', 'token'], ['paused', 'legacy_review'], ['paused', 'token'],
     ], $states);
-    $missingAuthority = BetterCal\Domain\SubscriptionAuthority::describe($sdb, [
-        'id' => 9, 'user_id' => 1, 'kind' => 'subscribed', 'provider' => 'ics', 'source_url' => 'https://example.com/pre-migration.ics',
-    ]);
-    checkEq('subscription authority: missing provenance fails closed during a migration deploy window', ['paused', 'legacy_review'], [
-        $missingAuthority['status'], $missingAuthority['origin'],
-    ]);
     $blockedCode = null;
     try {
         (new BetterCal\Domain\Feeds($sdb))->poll(3);
@@ -11307,6 +11303,7 @@ checkEq('google sync: without a synctoken the poll applies as before', false,
     $pdb->run('CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER, csrf TEXT, expires_at TEXT, last_seen_at TEXT DEFAULT CURRENT_TIMESTAMP, authenticated_at TEXT)');
     $pdb->run('CREATE TABLE api_tokens (id INTEGER PRIMARY KEY, user_id INTEGER, token_hash TEXT, expires_at TEXT)');
     $pdb->run('CREATE TABLE push_subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, endpoint TEXT)');
+    $pdb->run('CREATE TABLE trusted_devices (id INTEGER PRIMARY KEY, user_id INTEGER, token_hash TEXT UNIQUE, created_at TEXT, expires_at TEXT)');
     $pdb->run('CREATE TABLE out_feeds (id INTEGER PRIMARY KEY, user_id INTEGER, token TEXT, token_sealed TEXT, created_by_token_id INTEGER)');
     $pdb->run('CREATE TABLE google_accounts (id INTEGER PRIMARY KEY, user_id INTEGER, email TEXT, refresh_token_enc TEXT, access_token_enc TEXT, access_token_expires_at TEXT, scopes TEXT, status TEXT DEFAULT "ok", reauth_required_at TEXT, last_error TEXT)');
     $pdb->run('CREATE TABLE calendars (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, provider TEXT, source_url TEXT, subscription_authority TEXT, created_by_token_id INTEGER, google_account_id INTEGER, google_access_role TEXT, last_poll_status TEXT, last_poll_error TEXT)');
@@ -11538,8 +11535,8 @@ checkEq('google sync: without a synctoken the poll applies as before', false,
     check('devices: the newest are the ones kept', $devices->find($newest, 'owner@example.com', $later('P1D')) !== null && $devices->find($tok2, 'owner@example.com', $later('P1D')) === null);
     $ddb->run('DELETE FROM trusted_devices');
     $broken = new BetterCal\Domain\TrustedDevices(new BetterCal\Infra\Db(['dsn' => 'sqlite::memory:', 'user' => null, 'pass' => null]));
-    [$brokenDevices, $brokenDevicesLog] = captureLog(static fn() => [$broken->find(str_repeat('a', 43), 'owner@example.com'), $broken->remember(1), $broken->forgetAll(1)]);
-    checkEq('devices: before the migration runs, nothing vouches and nothing breaks', [null, null, 0], $brokenDevices);
+    [$brokenDevices, $brokenDevicesLog] = captureLog(static fn() => $broken->remember(1));
+    checkEq('devices: a browser that cannot be remembered is not, and the sign-in goes on', null, $brokenDevices);
     check('devices: and the failure is logged', str_contains($brokenDevicesLog, 'could not remember this browser'));
 
     // The whole sign-in path, with the overall brake held on by a crowd.
@@ -15099,7 +15096,7 @@ check('access code: process/security regression suite', $accessStatus === 0, $ac
         checkEq('import: into a calendar that has them already, nothing is added', ['imported' => 0, 'alreadyThere' => 1], ['imported' => $again['imported'], 'alreadyThere' => $again['alreadyThere']]);
         $into = $importer->importIcs(1, $work, 'ignored', null, 2);
         checkEq('import: into another of your calendars, they come in', [2, 1, 0], [$into['calendarId'], $into['imported'], $into['alreadyThere']]);
-        $xdb->run('CREATE TABLE calendar_moves (id INTEGER PRIMARY KEY, calendar_id INTEGER, status TEXT, cancelled_at TEXT)');
+        $xdb->run('CREATE TABLE IF NOT EXISTS calendar_moves (id INTEGER PRIMARY KEY, calendar_id INTEGER, status TEXT, cancelled_at TEXT)');
         $xdb->run("INSERT INTO calendar_moves VALUES (1,2,'running',NULL)");
         $blocked = false;
         try { $importer->importIcs(1, str_replace('a@example.test', 'new@example.test', $work), 'ignored', null, 2); }

@@ -17,12 +17,7 @@ final class FeedCredentials
 
     public static function openSourceUrl(string $stored, string $sessionSecret): string
     {
-        // Rolling/test compatibility. Migration 045 converts every live row
-        // and Undo snapshot; accepting an old value here keeps the short
-        // code-before-migration window from interrupting feed refreshes.
-        return Secrets::isSealed($stored)
-            ? Secrets::openFor(self::SOURCE_URL, $stored, $sessionSecret)
-            : $stored;
+        return Secrets::openFor(self::SOURCE_URL, $stored, $sessionSecret);
     }
 
     /** @return array{hash:string,sealed:string} */

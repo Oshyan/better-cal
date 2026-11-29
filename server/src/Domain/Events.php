@@ -1583,16 +1583,22 @@ final class Events
             // over the window widened by every zone's offset (Floating).
             [$overlap, $overlapParams] = Floating::overlapSql($start, $end, true);
             $params = [$userId, ...$overlapParams];
-            $sql = 'SELECT id FROM events WHERE user_id = ? AND deleted_at IS NULL AND recurrence_parent_id IS NULL
+            $sql = 'SELECT id, rrule, start_utc, end_utc, floating FROM events WHERE user_id = ? AND deleted_at IS NULL AND recurrence_parent_id IS NULL
                     AND ' . $overlap;
             $sql .= $this->windowFilters($params, $calendarIds, $qContext, $includeHidden);
             $sql .= ' LIMIT ' . ($masterLimit + 1);
-            $masterIds = array_map(
-                static fn(array $row): int => (int) $row['id'],
-                $this->db->all($sql, $params)
-            );
-            if (count($masterIds) > $masterLimit) {
+            $candidates = $this->db->all($sql, $params);
+            if (count($candidates) > $masterLimit) {
                 throw new WorkBudgetExceeded('too many stored event candidates');
+            }
+            // A series its UNTIL ended before the window is not loaded or
+            // expanded (Recurrence::endedBefore); an edited day of it moved
+            // into the window is still found by its own times (editedDays).
+            $masterIds = [];
+            foreach ($candidates as $row) {
+                if (!Recurrence::endedBefore($row, $start)) {
+                    $masterIds[] = (int) $row['id'];
+                }
             }
             $masters = $this->windowRowsWithinBudget($masterIds);
             $this->holdSeries($masters);

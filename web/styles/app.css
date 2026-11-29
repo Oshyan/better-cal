@@ -2125,7 +2125,10 @@ body.bc-dragging * { cursor: grabbing !important; }
 .bc-palette-lead { flex: none; width: 17px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg-muted); }
 .bc-palette-label { font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bc-palette-hint { flex: none; color: var(--fg-muted); font-size: 11.5px; }
-.bc-palette-keys { margin-left: auto; display: inline-flex; gap: 3px; flex: none; }
+.bc-palette-keys { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; flex: none; }
+/* Between key caps (keycaps.js KeyCaps): / between alternatives, + between
+   keys held together, in both the palette and the sheet. */
+.bc-keys-sep { color: var(--fg-muted); font-size: 11px; }
 .bc-palette-keys kbd {
   font-family: var(--mono); font-size: 11px; line-height: 17px;
   background: var(--bg-inset); border: 1px solid var(--border-strong);
@@ -2155,7 +2158,7 @@ body.bc-dragging * { cursor: grabbing !important; }
   border-bottom: 1px solid var(--border); padding-bottom: 3px;
 }
 .bc-sc-row { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
-.bc-sc-keys { display: inline-flex; gap: 3px; min-width: 58px; flex: none; }
+.bc-sc-keys { display: inline-flex; align-items: center; gap: 3px; min-width: 58px; flex: none; }
 .bc-sc-keys kbd {
   font-family: var(--mono); font-size: 11px; line-height: 17px;
   background: var(--bg-inset); border: 1px solid var(--border-strong);

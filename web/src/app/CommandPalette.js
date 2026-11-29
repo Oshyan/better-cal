@@ -18,6 +18,7 @@ import { rankByFuzzy } from '../lib/fuzzy.js';
 import { parseJumpTarget } from '../lib/jumpparse.js';
 import { jumpToTarget, jumpViewPhrase } from './actions.js';
 import { trapFocus } from '../ui/DayExpand.js';
+import { KeyCaps } from './keycaps.js';
 import { dateOfDayKey, fmtDateFull, todayKey } from '../lib/dates.js';
 
 // Only cap a *ranked* list, where the tail is genuinely the worst matches.
@@ -26,9 +27,6 @@ import { dateOfDayKey, fmtDateFull, todayKey } from '../lib/dates.js';
 // dozen calendars that was the entire Manage section.
 const MAX_RANKED_ROWS = 40;
 
-function keyCap(k) {
-  return k === ' ' ? 'Space' : k;
-}
 
 export function CommandPalette() {
   const open = useStore((s) => s.paletteOpen);
@@ -224,7 +222,7 @@ export function CommandPalette() {
               ${row.hint && html`<span class="bc-palette-hint">${row.hint}</span>`}
               ${row.prompt && html`<span class="bc-palette-hint">${row.prompt.hint || 'needs a date'}</span>`}
               ${row.keys && html`<span class="bc-palette-keys">
-                ${row.keys.map((k) => html`<kbd key=${k}>${keyCap(k)}</kbd>`)}
+                <${KeyCaps} entry=${row.keys} />
               </span>`}
             </button>`;
           })}

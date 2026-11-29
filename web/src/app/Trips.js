@@ -28,6 +28,7 @@ import {
 import { dayRangeDraft, dayRangeLabel } from '../lib/quickcreate.js';
 import { gmapsUrl, validCoordinates, locationKind } from '../lib/maps.js';
 import { focusOnOpen } from './focusopen.js';
+import { withKeys } from './keycaps.js';
 
 // "Jun 3 · 9:00 AM" / "Jun 3 · all day" for member and picker rows.
 function fmtWhen(occ) {
@@ -194,7 +195,7 @@ export function TripSheetBody({ occ, cal, panel = false, full = true, bodyRef })
 
   const tool = (icon, label, onClick, extra = {}) => html`<button
     type="button" class=${'bc-es-tool' + (extra.word ? '' : ' is-icon') + (extra.on ? ' is-on' : '')}
-    aria-label=${label} title=${extra.word ? undefined : label} aria-expanded=${extra.expanded} aria-haspopup=${extra.popup}
+    aria-label=${label} title=${extra.hotkey ? withKeys(label, extra.hotkey) : extra.word ? undefined : label} aria-expanded=${extra.expanded} aria-haspopup=${extra.popup}
     onClick=${onClick}
   >${icon}${extra.word ? label : ''}</button>`;
 
@@ -218,14 +219,14 @@ export function TripSheetBody({ occ, cal, panel = false, full = true, bodyRef })
 
   const tools = panel && html`<div class="bc-es-tools" role="toolbar" aria-label="Trip actions">
       <span class="bc-es-tools-acts">
-        ${tool(html`<${Icon} name="pencil" size=${15} />`, 'Edit', openEdit, { word: true })}
+        ${tool(html`<${Icon} name="pencil" size=${15} />`, 'Edit', openEdit, { word: true, hotkey: 'editEvent' })}
         ${tool(html`<${Icon} name="plus" size=${15} />`, 'Add events', startAdding, { word: true, on: adding })}
         ${tool(html`<${Icon} name="more" size=${16} />`, 'More', () => setMoreOpen(!moreOpen), { on: moreOpen, expanded: moreOpen, popup: 'menu' })}
       </span>
       ${menu}
     </div>`;
   const titleActs = !panel && html`<span class="bc-es-titleacts" role="toolbar" aria-label="Trip actions">
-      ${tool(html`<${Icon} name="pencil" size=${18} />`, 'Edit', openEdit)}
+      ${tool(html`<${Icon} name="pencil" size=${18} />`, 'Edit', openEdit, { hotkey: 'editEvent' })}
       ${tool(html`<${Icon} name="more" size=${19} />`, 'More', () => setMoreOpen(!moreOpen), { on: moreOpen, expanded: moreOpen, popup: 'menu' })}
     </span>`;
 

@@ -20,6 +20,7 @@ import { Icon } from '../ui/icons.js';
 import { primeKeyboard } from '../lib/ioskeyboard.js';
 import { JumpPopover } from './JumpPopover.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
+import { withKeys, keysText } from './keycaps.js';
 
 const DESKTOP_VIEWS = [
   ['month', 'Month'],
@@ -83,7 +84,7 @@ function ViewMenu({ view, narrow }) {
     <button
       type="button" class="bc-btn bc-viewmenu-btn"
       aria-haspopup="menu" aria-expanded=${open}
-      title="Change view (v cycles, 1-6 direct)"
+      title=${'Change view (' + keysText('cycleView') + ' cycles, ' + keysText('setView') + ' direct)'}
       onClick=${() => setOpen(!open)}
     >${label}<span class="bc-viewmenu-caret" aria-hidden="true"><${Icon} name="chevronDown" size=${11} /></span></button>
     ${open && html`<div class="bc-ov-menu bc-viewmenu-drop" data-layer="" role="menu" aria-label="Calendar view">
@@ -123,7 +124,7 @@ function RelFilter() {
     <button
       type="button" class=${'bc-btn bc-viewmenu-btn bc-relfilter-btn' + (all ? '' : ' is-active')}
       aria-haspopup="menu" aria-expanded=${open}
-      title="What to show (p, m, a, x toggle each)"
+      title=${'What to show (' + ['relPlanned', 'relMaybe', 'relAvailable', 'relContext'].map((id) => keysText(id)).join(', ') + ' toggle each)'}
       onClick=${() => setOpen(!open)}
     >${relFilterLabel(showRel)}<span class="bc-viewmenu-caret" aria-hidden="true"><${Icon} name="chevronDown" size=${11} /></span></button>
     ${open && html`<${RelMenu} showRel=${showRel} all=${all} />`}
@@ -197,7 +198,7 @@ export function PageToolbar({ onToggleSidebar }) {
     <button type="button" class="bc-icon-btn bc-menu-btn" aria-label="Toggle sidebar" title="Show or hide the sidebar" onClick=${onToggleSidebar}><${Icon} name="menu" size=${17} /></button>
     <span class="bc-brand"><span class="bc-brand-icon"><${Icon} name="brand" size=${21} /></span><span class="bc-brand-name">Better-Cal</span></span>
     <span class="bc-toolbar-spacer"></span>
-    <button type="button" class="bc-icon-btn bc-kbd-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick=${() => set({ shortcutsOpen: true })}><${Icon} name="keyboard" size=${16} /></button>
+    <button type="button" class="bc-icon-btn bc-kbd-btn" aria-label="Keyboard shortcuts" title=${withKeys('Keyboard shortcuts', 'shortcuts')} onClick=${() => set({ shortcutsOpen: true })}><${Icon} name="keyboard" size=${16} /></button>
   </header>`;
 }
 
@@ -247,7 +248,7 @@ export function Toolbar({ onToggleSidebar }) {
   return html`<header class="bc-toolbar">
     <button type="button" class="bc-icon-btn bc-menu-btn" aria-label="Toggle sidebar" title="Show or hide the sidebar" onClick=${onToggleSidebar}><${Icon} name="menu" size=${17} /></button>
     <span class="bc-brand"><span class="bc-brand-icon"><${Icon} name="brand" size=${21} /></span><span class="bc-brand-name">Better-Cal</span></span>
-    <button type="button" class="bc-btn bc-tb-today" onClick=${goToday}>Today</button>
+    <button type="button" class="bc-btn bc-tb-today" title=${withKeys('Go to today', 'today')} onClick=${goToday}>Today</button>
     <div class="bc-toolbar-nav">
       <button type="button" class="bc-icon-btn bc-nav-btn" aria-label=${'Previous ' + unit} title=${'Previous ' + unit} onClick=${() => stepAnchor(-1)}><${Icon} name="chevronLeft" size=${15} /></button>
       <button type="button" class="bc-icon-btn bc-nav-btn" aria-label=${'Next ' + unit} title=${'Next ' + unit} onClick=${() => stepAnchor(1)}><${Icon} name="chevronRight" size=${15} /></button>
@@ -255,7 +256,7 @@ export function Toolbar({ onToggleSidebar }) {
         <button
           type="button" class="bc-toolbar-month bc-toolbar-date"
           aria-haspopup="dialog" aria-expanded=${jumpOpen}
-          title="Jump to date (g)" aria-live="polite"
+          title=${withKeys('Jump to date', 'jump')} aria-live="polite"
           onClick=${() => { if (!jumpOpen) primeKeyboard(); set({ jumpOpen: !jumpOpen }); }}
         ><span class="bc-toolbar-label">${label}</span><span class="bc-toolbar-jump" aria-hidden="true"><${Icon} name="jumpDate" size=${15} /></span></button>
         ${dayCtx.length > 0 && html`<span class="bc-toolbar-ctx"><${ContextStrip}
@@ -272,16 +273,17 @@ export function Toolbar({ onToggleSidebar }) {
       type="search"
       placeholder="Filter visible events"
       aria-label="Filter visible events"
+      title=${withKeys('Filter visible events', 'filter')}
       value=${filterText}
       onInput=${(e) => set({ filterText: e.target.value })}
     />
     <${RelFilter} />
     <${ViewMenu} view=${view} narrow=${narrow} />
-    <button type="button" class="bc-icon-btn bc-kbd-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick=${() => set({ shortcutsOpen: true })}><${Icon} name="keyboard" size=${16} /></button>
-    <button type="button" class="bc-icon-btn bc-tb-search" aria-label="Search" title="Search ( / )" onClick=${() => { primeKeyboard(); set({ searchOpen: true }); }}><${Icon} name="search" size=${16} /></button>
-    <button type="button" class="bc-icon-btn bc-qa-btn" aria-label="Quick add" title="Quick add: type it in plain language (c)" onClick=${() => { primeKeyboard(); set({ quickAddOpen: true }); }}><${Icon} name="quickadd" size=${16} /></button>
+    <button type="button" class="bc-icon-btn bc-kbd-btn" aria-label="Keyboard shortcuts" title=${withKeys('Keyboard shortcuts', 'shortcuts')} onClick=${() => set({ shortcutsOpen: true })}><${Icon} name="keyboard" size=${16} /></button>
+    <button type="button" class="bc-icon-btn bc-tb-search" aria-label="Search" title=${withKeys('Search', 'search')} onClick=${() => { primeKeyboard(); set({ searchOpen: true }); }}><${Icon} name="search" size=${16} /></button>
+    <button type="button" class="bc-icon-btn bc-qa-btn" aria-label="Quick add" title=${withKeys('Quick add: type it in plain language', 'quickAdd')} onClick=${() => { primeKeyboard(); set({ quickAddOpen: true }); }}><${Icon} name="quickadd" size=${16} /></button>
     <${NewMenu} />
-    <button type="button" class="bc-tb-todaybadge" aria-label=${'Go to today, the ' + todayDate + ordinalSuffix(todayDate)} title="Go to today" onClick=${goToday}><span>${todayDate}<small>${ordinalSuffix(todayDate)}</small></span></button>
+    <button type="button" class="bc-tb-todaybadge" aria-label=${'Go to today, the ' + todayDate + ordinalSuffix(todayDate)} title=${withKeys('Go to today', 'today')} onClick=${goToday}><span>${todayDate}<small>${ordinalSuffix(todayDate)}</small></span></button>
   </header>
   <${PhoneChips} />`;
 }
@@ -308,7 +310,7 @@ function NewMenu() {
   ];
 
   return html`<span class="bc-newmenu" ref=${wrapRef}>
-    <button type="button" class="bc-btn bc-btn-primary bc-newmenu-main" title="New event (n)" onClick=${() => { primeKeyboard(); set({ editor: { mode: 'create', draft: {} } }); }}>+ New</button>
+    <button type="button" class="bc-btn bc-btn-primary bc-newmenu-main" title=${withKeys('New event', 'newEvent')} onClick=${() => { primeKeyboard(); set({ editor: { mode: 'create', draft: {} } }); }}>+ New</button>
     <button
       type="button" class="bc-btn bc-btn-primary bc-newmenu-caret"
       aria-label="More things to create" aria-expanded=${open} aria-haspopup="menu"

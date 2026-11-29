@@ -15,6 +15,7 @@ import { PALETTE } from '../lib/color.js';
 import { Icon } from '../ui/icons.js';
 import { WorkerNote } from './system.js';
 import { focusOnOpen } from './focusopen.js';
+import { withKeys } from './keycaps.js';
 
 const TITLES = {
   calendar: 'New calendar',
@@ -142,7 +143,7 @@ export function CreateDrawer() {
     <form class="bc-drawer bc-drawer-slim" ref=${panelRef} onSubmit=${submit} role="dialog" aria-modal="true" aria-label=${TITLES[kind]}>
       <div class="bc-drawer-head">
         <h2>${TITLES[kind]}</h2>
-        <button type="button" class="bc-icon-btn" aria-label="Close" onClick=${close}><${Icon} name="close" size=${15} /></button>
+        <button type="button" class="bc-icon-btn" aria-label="Close" title=${withKeys('Close', 'escape')} onClick=${close}><${Icon} name="close" size=${15} /></button>
       </div>
 
       ${kind === 'import' && html`<label class="bc-field">

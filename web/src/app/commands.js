@@ -10,7 +10,7 @@
 import { state, set, toast } from './store.js';
 import { handlers } from './keyboard.js';
 import { STATIC_COMMANDS, MANAGE_ITEMS, VIEW_LABELS, VIEW_ICONS } from './commanddefs.js';
-import { HOTKEYS } from './hotkeys.js';
+import { hotkey } from './keycaps.js';
 import {
   VIEWS, setView, rosterViews, applySavedView, toggleCalendarVisible, showOnlyRel, showAllRel,
   jumpToTarget,
@@ -29,12 +29,6 @@ function hasContext(need) {
     return !!(src && state.occ.get(src.instanceId));
   }
   return true;
-}
-
-function keysFor(hotkeyId) {
-  const h = HOTKEYS.find((k) => k.id === hotkeyId);
-  if (!h) return null;
-  return h.display || h.keys;
 }
 
 // Availability is recorded through /quickadd rather than reimplemented here:
@@ -56,7 +50,7 @@ async function recordAway(personName, kind, when) {
  * Every command available right now, in a sensible default order (the palette
  * re-ranks by query but keeps this order for ties and for the empty query).
  *
- * @returns {Array<{id:string,label:string,group:string,hint?:string,keys?:Array<string>,keywords?:string,run?:Function,prompt?:object}>}
+ * @returns {Array<{id:string,label:string,group:string,hint?:string,keys?:object,keywords?:string,run?:Function,prompt?:object}>}
  */
 export function buildCommands() {
   const out = [];
@@ -69,7 +63,7 @@ export function buildCommands() {
       group: def.group,
       icon: def.icon,
       keywords: def.keywords,
-      keys: def.hotkey ? keysFor(def.hotkey) : null,
+      keys: def.hotkey ? hotkey(def.hotkey) : null, // the table's entry, drawn by KeyCaps
     };
     if (def.id === 'newPerson') {
       cmd.prompt = {

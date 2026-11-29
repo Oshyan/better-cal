@@ -960,25 +960,31 @@ console.log('--- hotkey table integrity ---');
 // keyboard.js dispatches from this table and the ? cheat sheet renders it;
 // these assertions keep the table well-formed so neither can drift.
 assert('hotkeys: table is non-empty', HOTKEYS.length >= 15);
-assert('hotkeys: every entry has keys + label + group + id', HOTKEYS.every((h) =>
-  Array.isArray(h.keys) && h.keys.length > 0 &&
-  h.keys.every((k) => typeof k === 'string' && k.length > 0) &&
+// Each entry's combos are its alternatives, each a list of keys held together
+// (#340): at most one key that is not a modifier, and a letter's case is
+// Shift's (a combination is the same press whatever case its letter is written in).
+const MODS = ['Shift', 'Mod', 'Alt'];
+assert('hotkeys: every entry has combos + label + group + id', HOTKEYS.every((h) =>
+  Array.isArray(h.combos) && h.combos.length > 0 &&
+  h.combos.every((c) => Array.isArray(c) && c.length > 0 && c.every((k) => typeof k === 'string' && k.length > 0)
+    && c.filter((k) => !MODS.includes(k)).length <= 1) &&
   typeof h.label === 'string' && h.label.length > 0 &&
   typeof h.id === 'string' && h.id.length > 0 &&
   HOTKEY_GROUPS.includes(h.group)));
 eq('hotkeys: ids are unique', new Set(HOTKEYS.map((h) => h.id)).size, HOTKEYS.length);
-// Bare keys and Cmd/Ctrl keys dispatch separately (keyboard.js), so k for
-// "back one week" and Cmd/Ctrl+K for the palette don't collide.
-const plainKeys = HOTKEYS.filter((h) => !h.mod).flatMap((h) => h.keys);
-const modKeys = HOTKEYS.filter((h) => h.mod).flatMap((h) => h.keys);
-eq('hotkeys: no bare key bound twice', new Set(plainKeys).size, plainKeys.length);
-eq('hotkeys: no Cmd/Ctrl key bound twice', new Set(modKeys).size, modKeys.length);
-eq('hotkeys: vi keys move like the arrows', ['h', 'l', 'k', 'j'].map((k) => HOTKEYS.find((h) => !h.mod && h.keys.includes(k))?.id),
-  ['prevDay', 'nextDay', 'prevWeek', 'nextWeek']);
+// k for "back one week" and Cmd/Ctrl+K for the palette are different
+// presses; no press is bound twice.
+const pressOf = (c) => c.filter((k) => MODS.includes(k)).sort().concat(c.filter((k) => !MODS.includes(k)).map((k) => k.toLowerCase())).join('+');
+const presses = HOTKEYS.flatMap((h) => h.combos.map(pressOf));
+eq('hotkeys: no press bound twice', new Set(presses).size, presses.length);
+const plainOf = (k) => HOTKEYS.find((h) => h.combos.some((c) => c.length === 1 && c[0] === k))?.id;
+eq('hotkeys: vi keys move like the arrows', ['h', 'l', 'k', 'j'].map(plainOf), ['prevDay', 'nextDay', 'prevWeek', 'nextWeek']);
+eq('hotkeys: the arrows and the vi keys are alternatives', ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map(plainOf), ['prevDay', 'nextDay', 'prevWeek', 'nextWeek']);
+eq('hotkeys: Delete and Backspace are alternatives', ['Delete', 'Backspace'].map(plainOf), ['deleteEvent', 'deleteEvent']);
 assert('hotkeys: every group is used', HOTKEY_GROUPS.every((g) => HOTKEYS.some((h) => h.group === g)));
-assert('hotkeys: cheat sheet binding exists', HOTKEYS.some((h) => h.keys.includes('?')));
-assert('hotkeys: display overrides are string arrays', HOTKEYS.every((h) =>
-  h.display === undefined || (Array.isArray(h.display) && h.display.every((k) => typeof k === 'string'))));
+assert('hotkeys: cheat sheet binding exists', !!plainOf('?'));
+assert('hotkeys: display overrides are alternatives of strings', HOTKEYS.every((h) =>
+  h.display === undefined || (Array.isArray(h.display) && h.display.every((a) => Array.isArray(a) && a.every((k) => typeof k === 'string')))));
 
 console.log('--- command palette: fuzzy matching ---');
 
@@ -1041,18 +1047,16 @@ assert('commands: every entry has a label and group',
 assert('commands: needs gates are known contexts',
   STATIC_COMMANDS.every((c) => c.needs === undefined || c.needs === 'occ' || c.needs === 'popover' || c.needs === 'sheet'));
 // #207: o shows all of an open event's details, from the keyboard and the palette.
-eq('hotkeys: o shows all details', HOTKEYS.find((h) => !h.mod && h.keys.includes('o'))?.id, 'fullDetails');
+eq('hotkeys: o shows all details', HOTKEYS.find((h) => h.combos.some((c) => c.length === 1 && c[0] === 'o'))?.id, 'fullDetails');
 assert('commands: all details is in the palette while the sheet is open',
   STATIC_COMMANDS.some((c) => c.hotkey === 'fullDetails' && c.needs === 'sheet'));
 assert('commands: prompting entries are labelled with an ellipsis',
   STATIC_COMMANDS.every((c) => !c.prompt || c.label.endsWith('\u2026')));
 assert('commands: the palette itself has a hotkey', hotkeyIds.has('palette'));
-// A modifier binding must say so, or the plain dispatch would silently
-// reserve its bare key (a lone "k" doing nothing forever).
-assert('hotkeys: mod entries declare a display override',
-  HOTKEYS.filter((h) => h.mod).every((h) => Array.isArray(h.display) && h.display.length > 0));
-assert('hotkeys: the palette binding is mod-gated',
-  HOTKEYS.find((h) => h.id === 'palette').mod === true);
+// The palette's combination holds the platform's modifier, so a lone "k"
+// stays back one week.
+eq('hotkeys: the palette binding is Mod with K',
+  HOTKEYS.find((h) => h.id === 'palette').combos, [['Mod', 'K']]);
 assert('commands: manage items are [route, label] or [route, label, words] lists of text',
   MANAGE_ITEMS.length > 0 && MANAGE_ITEMS.every((r) => Array.isArray(r) && (r.length === 2 || r.length === 3) && r.every((x) => typeof x === 'string')));
 eq('commands: manage routes are unique', new Set(MANAGE_ITEMS.map((r) => r[0])).size, MANAGE_ITEMS.length);
@@ -7382,6 +7386,8 @@ await import('./focus-open.mjs');
 await import('./trip-members.mjs');
 // A page's back link and title stay in place as it scrolls (#338).
 await import('./page-top.mjs');
+// Shortcuts: drawn one way, named in tooltips from the table, and reaching their action from any focus (#340, #339, #341).
+await import('./key-dispatch.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

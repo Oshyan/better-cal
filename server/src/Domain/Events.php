@@ -2936,11 +2936,16 @@ final class Events
     {
         $id = (int) $event['id'];
         $overrides = $this->db->all('SELECT * FROM events WHERE recurrence_parent_id = ? AND deleted_at IS NULL', [$id]);
+        // The rows the delete reaches are the rows it snapshots: the event
+        // and its live days, by id. A day's row deleted earlier is not
+        // stamped again and is in neither side, so this entry's undo leaves
+        // it for the undo of its own removal.
+        [$in, $ids] = Db::in(array_merge([$id], array_map(static fn(array $r): int => (int) $r['id'], $overrides)));
         $now = Time::nowDb();
-        $this->db->tx(function () use ($id, $now): void {
-            $this->db->run('UPDATE events SET deleted_at = ? WHERE id = ? OR recurrence_parent_id = ?', [$now, $id, $id]);
+        $this->db->tx(function () use ($in, $ids, $now): void {
+            $this->db->run("UPDATE events SET deleted_at = ? WHERE id IN $in", [$now, ...$ids]);
         });
-        $afterRows = $this->db->all('SELECT * FROM events WHERE id = ? OR recurrence_parent_id = ?', [$id, $id]);
+        $afterRows = $this->db->all("SELECT * FROM events WHERE id IN $in", $ids);
         $this->undo->record($userId, 'event', $id, 'delete', ['events' => array_merge([$event], $overrides)], ['events' => $afterRows]);
         ChangeLog::record($this->db, (int) $event['calendar_id'], (string) $event['uid'], ChangeLog::OP_DELETE);
     }

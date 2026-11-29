@@ -258,16 +258,14 @@ export function shallowEq(a, b) {
 // again. Same list as api.js DETAIL_FIELDS; `full` marks the merge.
 const RECORD_FIELDS = ['description', 'rrule', 'reminders', 'reminderSource', 'createdAt', 'updatedAt', 'tzid', 'uid', 'url', 'location', 'locationLat', 'locationLng', 'invite', 'styleJson'];
 
-// Forget fetched record fields: for one event (after editing it), or for all
-// of them (undo, or the change cursor moved: something changed and it could
-// be any of them). The next open refetches; until then the list shape is
-// shown, which is exactly what a first open shows.
-//
-// For all of them, the fields stay and are only marked stale: the next
-// ensureFullOccurrence refetches and replaces them, and an open event view
-// refetches at once (EventPopover). Stripping them meant a description or the
-// event's own time zone vanished from an open view whenever anything changed
-// on any device, until something happened to refetch it.
+// Mark fetched record fields out of date: for one event (after editing it),
+// or for all of them (undo, or the change cursor moved: something changed
+// and it could be any of them). One behaviour for both (#300): the fields
+// stay and are only marked stale; the next ensureFullOccurrence refetches
+// and replaces them, an open event view refetches at once (EventPopover),
+// and the editor fetches before seeding from a stale copy (EditorDrawer).
+// Stripping them meant a description or the event's own time zone vanished
+// from an open view until something happened to refetch it.
 // Bumped whenever fetched records are marked out of date: a record asked
 // for before then may hold what the change replaced (api.js).
 let recordGen = 0;
@@ -275,25 +273,16 @@ export const recordGeneration = () => recordGen;
 
 export function invalidateRecords(eventId = null) {
   recordGen++;
-  if (eventId === null) {
-    for (const [id, occ] of state.occ) {
-      if (occ.full && !occ.stale) state.occ.set(id, { ...occ, stale: true });
-    }
-    return;
-  }
+  let marked = false;
   for (const [id, occ] of state.occ) {
-    if (occ.full && occ.eventId === eventId) {
-      const next = { ...occ };
-      delete next.full;
-      for (const k of RECORD_FIELDS) if (k in next && !(k in LIST_KEEP)) delete next[k];
-      state.occ.set(id, next);
+    if (occ.full && !occ.stale && (eventId === null || occ.eventId === eventId)) {
+      state.occ.set(id, { ...occ, stale: true });
+      marked = true;
     }
   }
+  // Drawn again, so an open view sees the mark and refetches.
+  if (marked) set({ occVersion: state.occVersion + 1 });
 }
-// Record fields that ALSO ride the list shape (when non-null); dropping them
-// on invalidate would blank a location the list itself supplied. The zone
-// rides it too (1.5.7): a time is sent whole, its zone from the copy shown.
-const LIST_KEEP = { url: 1, location: 1, locationLat: 1, locationLng: 1, invite: 1, styleJson: 1, tzid: 1 };
 const OCCURRENCE_CACHE_MAX = 25000;
 
 // The generation (docs/design/loading-model.md): this tab's name for the

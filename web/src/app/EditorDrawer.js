@@ -658,14 +658,16 @@ export function EditorDrawer() {
     // BEFORE seeding rather than seeding partial and re-seeding when it
     // lands: that would flip fields under the user's cursor and move the
     // dirty baseline. Opened from the popover or detail view the record is
-    // already merged and this is a no-op. If the fetch fails (offline), seed
-    // from what the window had, once, rather than never opening.
-    if (occ && !occ.full && !occ._detailFailed) {
+    // already merged and this is a no-op. A copy marked stale (something
+    // changed since it was fetched, #300) is fetched again the same way.
+    // If the fetch fails (offline), seed from what the copy had, once,
+    // rather than never opening.
+    if (occ && (!occ.full || occ.stale) && !occ._detailFailed) {
       setForm(null);
       let alive = true;
       ensureFullOccurrence(occ.instanceId).then((full) => {
         if (!alive || !sameOpening(state.editor, editor)) return;
-        set({ editor: { ...state.editor, occ: full && full.full ? full : { ...occ, _detailFailed: true } } });
+        set({ editor: { ...state.editor, occ: full && full.full && !full.stale ? full : { ...occ, _detailFailed: true } } });
       });
       return () => { alive = false; };
     }

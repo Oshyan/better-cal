@@ -4784,7 +4784,7 @@ eq('gmaps: text alone is a search', gmapsUrl('Example Cafe', null, null), 'https
 // A change anywhere (the change cursor moving) used to strip every fetched
 // record, so an open event view lost its description and own time zone until
 // something refetched them. Now they stay, marked stale; an edit to one event
-// still strips that event's record.
+// marks that event's record the same way (#300, stale-records.mjs).
 {
   const saved = new Map(storeState.occ);
   storeState.occ.clear();
@@ -4801,7 +4801,7 @@ eq('gmaps: text alone is a search', gmapsUrl('Example Cafe', null, null), 'https
   storeState.occ.set('r2', { ...base, instanceId: 'r2', eventId: 2, full: true, description: 'Other notes' });
   invalidateRecords(2);
   const r2 = storeState.occ.get('r2');
-  assert('records: editing one event still strips that event’s record', !r2.full && !('description' in r2));
+  assert('records: editing one event marks that event’s record stale and keeps it', r2.full === true && r2.stale === true && r2.description === 'Other notes');
   storeState.occ.clear();
   for (const [k, v] of saved) storeState.occ.set(k, v);
 }
@@ -7376,6 +7376,8 @@ await import('./filter-form.mjs');
 await import('./opens-event.mjs');
 // The original of an event being moved fades, whatever its kind.
 await import('./drag-source.mjs');
+// Out-of-date fetched fields are kept and marked stale, one way (#300).
+await import('./stale-records.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

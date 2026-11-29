@@ -351,7 +351,10 @@ try {
                 $queue->markDone((int) $job['id']);
                 echo bc_ts() . ' feed_poll skipped: ' . $e->getMessage() . "\n";
             } else {
-                $queue->markFailed($job, $e->getMessage());
+                // A failed feed poll is tried again soon only when the
+                // failure may pass in minutes (Feeds::retriesSoon); otherwise
+                // the calendar's next interval polls it again.
+                $queue->markFailed($job, $e->getMessage(), (string) $job['type'] !== 'feed_poll' || Feeds::retriesSoon($e));
                 if (isset(HEALTH_JOB_LABELS[(string) $job['type']])) {
                     $systemHealth->recordFailure('job:' . $job['type'], 'job', null, HEALTH_JOB_LABELS[(string) $job['type']], $e->getMessage());
                 }

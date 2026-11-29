@@ -685,6 +685,26 @@ export async function loadWindow(startISO, endISO) {
 // The owed reload of the view's window: whatever of it isn't fresh.
 defineReload('window', () => (lastWindow ? loadWindow(lastWindow.start, lastWindow.end) : true));
 
+/**
+ * The first window, asked for as soon as /me has answered, beside the rest of
+ * the start-up requests (#286, item 4). The view's own first request comes
+ * only after the start-up requests have all landed and the whole app has
+ * drawn once, about 0.7 s after them on a desktop. Its exact days depend on
+ * the view and the screen (a month's rows and their buffers, the agenda's
+ * stretch, the week's columns), which aren't known until it draws, so this
+ * asks for the whole months every view's screen opens on: the anchor's month
+ * and one either side. The view's own request then finds them held or on
+ * their way, and fetches only what it wants beyond them. Through loadWindow,
+ * so it says "Loading" from the start, and the view's request keeps it until
+ * its own window is all here: nothing on screen reads as empty meanwhile.
+ */
+export function loadFirstWindow(anchorKey) {
+  const a = dateOfDayKey(anchorKey);
+  const start = new Date(a.getFullYear(), a.getMonth() - 1, 1);
+  const end = new Date(a.getFullYear(), a.getMonth() + 2, 1);
+  return loadWindow(toISOWithOffset(start), toISOWithOffset(end));
+}
+
 // A stretch for something other than the view (a trip's "Add events", an
 // event opened from a notification, the agenda's next stretch): fetched
 // the same way, leaving lastWindow alone. As the view's window it became

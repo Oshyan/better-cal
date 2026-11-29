@@ -7382,6 +7382,8 @@ await import('./occ-times.mjs');
 await import('./dayview-allday.mjs');
 // The agenda draws only the days near the screen, once a frame (#293).
 await import('./agenda-scroll.mjs');
+// The first events request goes out beside the start-up requests (#286, item 4).
+await import('./first-window.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

@@ -19,7 +19,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Repeating Events and the Standard | A rule part invalid for its frequency | deviation | 2026-11-04 |
 | Repeating Events and the Standard | A walk that can't complete | choice | 2026-11-04 |
 | Repeating Events and the Standard | The expander is our own | choice, built for 1.5.0 | 2026-11-05 |
-| Repeating Events and the Standard | The API refuses a date or a time that does not exist | owner's choice, built | 2026-11-17 |
+| Repeating Events and the Standard | The API refuses a date or a time that does not exist | owner's choice, built | 2026-11-29 |
 | Edits to a Series | A drag is measured against the occurrence as it shows | choice | 2026-11-05 |
 | Edits to a Series | A sent rule equal to the stored one is no rule | choice | 2026-11-02 |
 | Edits to a Series | Written, not inferred | choice | 2026-11-02 |

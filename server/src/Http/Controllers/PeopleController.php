@@ -6,8 +6,10 @@ namespace BetterCal\Http\Controllers;
 
 use BetterCal\Domain\Events;
 use BetterCal\Domain\People;
+use BetterCal\Http\HttpError;
 use BetterCal\Http\Request;
 use BetterCal\Http\Response;
+use BetterCal\Support\Time;
 
 final class PeopleController
 {
@@ -56,11 +58,13 @@ final class PeopleController
 
     public function addSpan(Request $req, array $params): Response
     {
+        self::realTimes($req->body);
         return Response::json($this->people->addSpan((int) $req->user['id'], (int) $params['id'], $req->body), 201);
     }
 
     public function patchSpan(Request $req, array $params): Response
     {
+        self::realTimes($req->body);
         return Response::json($this->people->updateSpan((int) $req->user['id'], (int) $params['id'], (int) $params['spanId'], $req->body));
     }
 
@@ -68,6 +72,28 @@ final class PeopleController
     {
         $this->people->deleteSpan((int) $req->user['id'], (int) $params['id'], (int) $params['spanId']);
         return Response::json(['ok' => true]);
+    }
+
+    /**
+     * The start and end a request gives an away or busy time are dates and
+     * times that exist, read by the events API's one strict reader
+     * (Time::parseWire): one that does not (30 February, hour 24) is a 400
+     * naming the field, with nothing written. Asked where the request comes
+     * in, as EventsController asks it; quick add's spans carry its own
+     * dates, not a request's. A value that is not text is left to People's
+     * own refusal.
+     */
+    private static function realTimes(mixed $body): void
+    {
+        foreach (is_array($body) ? ['start', 'end'] : [] as $key) {
+            if (is_string($body[$key] ?? null) && trim($body[$key]) !== '') {
+                try {
+                    Time::parseWire($body[$key], null, $key);
+                } catch (\InvalidArgumentException $e) {
+                    throw HttpError::badRequest($e->getMessage());
+                }
+            }
+        }
     }
 
     /** GET /availability?start&end — visible people's spans (calendar bands). */

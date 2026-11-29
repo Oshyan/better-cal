@@ -104,8 +104,7 @@ checkEq('recovery race: a reviewed feed pointed elsewhere is paused even on keep
 checkEq('recovery race: only the repointed feed is paused', ['owner', 'session_review'], array_column($db->all('SELECT subscription_authority a FROM calendars WHERE id IN (2,5) ORDER BY id'), 'a'));
 $db->run("UPDATE calendars SET subscription_authority='owner', created_by_session_hash=? WHERE id IN (2,5)", [hash('sha256', 'other-browser')]);
 $preview = BrowserSubscriptions::preview($db, 1, 'sample-session', $cfg['session_secret']);
-$db->run("UPDATE calendars SET name = 'Renamed again' WHERE id = 2");
-checkEq('recovery compatibility: a version-only page with a stale list pauses everything instead of refusing', ['paused' => 2, 'changed' => 2], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', ['version' => $preview['version'], 'choice' => 'keep'])));
+checkEq('recovery: a choice that names no reviewed feed pauses everything, even with the current version', ['paused' => 2, 'changed' => 2], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', ['version' => $preview['version'], 'choice' => 'keep'])));
 $db->run("UPDATE calendars SET subscription_authority='owner' WHERE id IN (2,5)");
 checkEq('recovery control: no decision at all pauses everything', ['paused' => 2, 'changed' => 2], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', null)));
 $db->run("DELETE FROM calendars WHERE id = 5");

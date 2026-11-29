@@ -52,7 +52,6 @@ final class AccessCode
             $this->save(['format' => 2, 'purpose' => $this->purpose, 'code' => $code,
                 'hash' => hash('sha256', $code), 'expires' => time() + self::TTL,
                 'session' => null, 'sessionExpires' => 0]);
-            $this->removeLegacy();
             return true;
         });
     }
@@ -110,7 +109,6 @@ final class AccessCode
             if (is_file($this->codePath()) && !@unlink($this->codePath())) {
                 throw new \RuntimeException('Could not remove the access code state.');
             }
-            $this->removeLegacy();
         });
     }
 
@@ -118,13 +116,6 @@ final class AccessCode
     {
         clearstatcache();
         return $this->needed === null || ($this->needed)();
-    }
-
-    private function removeLegacy(): void
-    {
-        foreach (['better-cal-code.txt', '.runtime-cache/access-code.php', '.runtime-cache/access-code.json'] as $name) {
-            @unlink($this->appRoot . '/' . $name);
-        }
     }
 
     private function state(): ?array

@@ -8,7 +8,6 @@ use BetterCal\Infra\BackupCipher;
 use BetterCal\Infra\Db;
 use BetterCal\Infra\DbBackup;
 use BetterCal\Infra\Migrator;
-use BetterCal\Infra\PrivateFiles;
 use BetterCal\Infra\PrivateFilesCheck;
 use BetterCal\Infra\Setup;
 use BetterCal\Infra\Updater;
@@ -377,15 +376,6 @@ final class InstallPages
                     . '<button type="submit">Restore the database as it was</button></form>', 500);
             }
             Maintenance::off($appRoot);
-            // Settings still in .env, or older plain backups: the current,
-            // private layout (#142). After the site is back: encrypting a pile
-            // of old backups can take a while, and the worker finishes it if
-            // this request is cut short.
-            try {
-                PrivateFiles::secure($cfg);
-            } catch (\Throwable $e) {
-                error_log('Better-Cal: converting private files after the database update: ' . $e->getMessage());
-            }
             self::needsDatabaseUpdate($cfg);
             self::finishCode($code, $token);
             self::clearCookie();

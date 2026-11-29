@@ -24,7 +24,6 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 
 use BetterCal\Infra\Db;
 use BetterCal\Infra\Migrator;
-use BetterCal\Infra\PrivateFiles;
 use BetterCal\Infra\PrivateFilesCheck;
 use BetterCal\Infra\Setup;
 use BetterCal\Support\Cli;
@@ -185,9 +184,6 @@ try {
     exit(1);
 }
 Cli::say($ran === 0 ? 'Tables: already up to date.' : "Tables: created ($ran steps).");
-foreach (PrivateFiles::secure($cfg) as $line) {
-    Cli::say($line);
-}
 
 // 4. Your account: Better-Cal has one.
 $existing = (int) $db->scalar('SELECT COUNT(*) FROM users');

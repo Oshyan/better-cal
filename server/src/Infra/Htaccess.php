@@ -21,59 +21,6 @@ final class Htaccess
     public const FILES = ['.htaccess', 'server/public/.htaccess'];
 
     /**
-     * The files as releases before 1.0 shipped them, without markers (each
-     * had one version: server/public's since 0.8.3, the top-level one since
-     * 0.9.81). An update from one of those finds them word for word inside
-     * the owner's file and swaps in the marked block.
-     */
-    private const LEGACY = [
-        <<<'LEGACY'
-# Better-Cal: nothing in this folder is meant to be served except
-# server/public, which has its own .htaccess and is where your domain or
-# subdomain should point (docs/install.md, Choosing where to put it).
-#
-# Some hosts only let a subdomain point inside public_html, so this whole
-# folder can end up inside the main site's web root, where example.com/
-# better-cal/.env or the setup code would otherwise be downloadable. This
-# refuses every request for anything here; server/public's own rules replace
-# these for the app itself. Apache and LiteSpeed read it; Nginx ignores it,
-# so with Nginx point the site at server/public and keep this folder out of
-# any web root.
-#
-# A rewrite rule rather than "Require all denied", which needs AuthConfig
-# overrides that some shared hosts don't allow (an error on every request).
-# The app needs mod_rewrite anyway.
-
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteRule ^ - [F]
-</IfModule>
-LEGACY . "\n",
-        <<<'LEGACY'
-# Apache and LiteSpeed routing for Better-Cal (docs/install.md). Nginx ignores
-# this file; its configuration is in the same document.
-#
-# Every request goes to index.php except /dav, which goes to dav.php. [END]
-# rather than [L]: in a directory context [L] starts another rewrite pass,
-# which would send dav.php on to index.php. The first rule hands the
-# Authorization header to PHP (API tokens and CalDAV sign-ins arrive in it);
-# it works where CGIPassAuth is not allowed, which is most shared hosting.
-#
-# Needs mod_rewrite and AllowOverride FileInfo (or All) for this directory.
-# No Options line: hosts that allow FileInfo but not Options would answer
-# every request with an error, and listings can't happen anyway, since every
-# path goes to the app.
-
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-    RewriteRule ^dav(/|$) dav.php [END]
-    RewriteRule ^ index.php [END]
-</IfModule>
-LEGACY . "\n",
-    ];
-
-    /**
      * Where the marked block is in $text, as [offset, length], from the
      * BEGIN line through the END line and its line break. Null unless there
      * is exactly one of each, in that order.
@@ -121,12 +68,6 @@ LEGACY . "\n",
             $after = substr($current, $at[0] + $at[1]);
             $edited = $theirs !== $ours && ($shippedHash === null || !hash_equals($shippedHash, hash('sha256', $theirs)));
             return ['text' => self::join($before, $ours, $after), 'kept' => trim($before . $after) !== '', 'replaced' => $edited];
-        }
-        foreach (self::LEGACY as $legacy) {
-            if (substr_count($current, $legacy) === 1) {
-                [$before, $after] = explode($legacy, $current, 2);
-                return ['text' => self::join($before, $ours, $after), 'kept' => trim($before . $after) !== '', 'replaced' => false];
-            }
         }
         return ['text' => $shipped, 'kept' => false, 'replaced' => trim($current) !== ''];
     }

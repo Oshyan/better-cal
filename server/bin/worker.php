@@ -114,14 +114,6 @@ try {
     if (BetterCal\Support\Maintenance::active($cfg['app_root'])) {
         exit(0);
     }
-    if (BetterCal\Infra\PrivateFiles::pending($cfg)) {
-        foreach (BetterCal\Infra\PrivateFiles::secure($cfg) as $line) {
-            echo bc_ts() . " private_files $line\n";
-            if (str_starts_with($line, "Couldn't")) {
-                error_log('Better-Cal worker: ' . $line);
-            }
-        }
-    }
     BetterCal\Domain\WorkerWatch::ran($systemHealth);
     foreach ($queue->reapStalled() as $stalledId) {
         echo bc_ts() . " job $stalledId reaped: stuck in running, retried or failed\n";

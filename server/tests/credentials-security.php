@@ -74,8 +74,8 @@ $db->run('DELETE FROM api_tokens');
 $credentialRefused('shared authority: captured token cannot commit', fn() => $settings->patch(1, ['theme' => 'dark'], 1));
 
 $db = $credentialDb();
-$addFeed = static function (int $id, ?string $session, string $authority = 'owner') use ($db): void {
-    $db->run("INSERT INTO calendars (id,user_id,name,source_url,kind,provider,subscription_authority,created_by_session_hash) VALUES (?,1,?,?,'subscribed','ics',?,?)", [$id, 'Sample feed ' . $id, 'https://sam:invented-password@feeds.example.test/private.ics?key=invented-secret', $authority, $session === null ? null : hash('sha256', $session)]);
+$addFeed = static function (int $id, ?string $session, string $authority = 'owner') use ($db, $cfg): void {
+    $db->run("INSERT INTO calendars (id,user_id,name,source_url,kind,provider,subscription_authority,created_by_session_hash) VALUES (?,1,?,?,'subscribed','ics',?,?)", [$id, 'Sample feed ' . $id, \BetterCal\Infra\FeedCredentials::sealSourceUrl('https://sam:invented-password@feeds.example.test/private.ics?key=invented-secret', $cfg['session_secret']), $authority, $session === null ? null : hash('sha256', $session)]);
 };
 $addFeed(1, null);
 $addFeed(2, 'other-browser');
@@ -99,13 +99,12 @@ checkEq('recovery race: renaming a reviewed feed cannot block or alter the choic
 checkEq('recovery control: keep confirms the reviewed feeds', 0, (int) $db->scalar('SELECT COUNT(*) FROM calendars WHERE id IN (2,5) AND created_by_session_hash IS NOT NULL'));
 $db->run("UPDATE calendars SET created_by_session_hash=? WHERE id IN (2,5)", [hash('sha256', 'other-browser')]);
 $preview = BrowserSubscriptions::preview($db, 1, 'sample-session', $cfg['session_secret']);
-$db->run("UPDATE calendars SET source_url = 'https://elsewhere.example.test/other.ics' WHERE id = 5");
+$db->run('UPDATE calendars SET source_url = ? WHERE id = 5', [\BetterCal\Infra\FeedCredentials::sealSourceUrl('https://elsewhere.example.test/other.ics', $cfg['session_secret'])]);
 checkEq('recovery race: a reviewed feed pointed elsewhere is paused even on keep', ['paused' => 1, 'changed' => 1], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', ['version' => $preview['version'], 'choice' => 'keep', 'reviewed' => $fingerprints($preview)])));
 checkEq('recovery race: only the repointed feed is paused', ['owner', 'session_review'], array_column($db->all('SELECT subscription_authority a FROM calendars WHERE id IN (2,5) ORDER BY id'), 'a'));
 $db->run("UPDATE calendars SET subscription_authority='owner', created_by_session_hash=? WHERE id IN (2,5)", [hash('sha256', 'other-browser')]);
 $preview = BrowserSubscriptions::preview($db, 1, 'sample-session', $cfg['session_secret']);
-$db->run("UPDATE calendars SET name = 'Renamed again' WHERE id = 2");
-checkEq('recovery compatibility: a version-only page with a stale list pauses everything instead of refusing', ['paused' => 2, 'changed' => 2], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', ['version' => $preview['version'], 'choice' => 'keep'])));
+checkEq('recovery: a choice that names no reviewed feed pauses everything, even with the current version', ['paused' => 2, 'changed' => 2], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', ['version' => $preview['version'], 'choice' => 'keep'])));
 $db->run("UPDATE calendars SET subscription_authority='owner' WHERE id IN (2,5)");
 checkEq('recovery control: no decision at all pauses everything', ['paused' => 2, 'changed' => 2], $db->tx(fn() => BrowserSubscriptions::decide($db, 1, 'sample-session', null)));
 $db->run("DELETE FROM calendars WHERE id = 5");

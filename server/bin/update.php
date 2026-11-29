@@ -30,7 +30,6 @@ use BetterCal\Infra\Db;
 use BetterCal\Infra\BackupCipher;
 use BetterCal\Infra\DbBackup;
 use BetterCal\Infra\Migrator;
-use BetterCal\Infra\PrivateFiles;
 use BetterCal\Infra\PrivateFilesCheck;
 use BetterCal\Infra\Setup;
 use BetterCal\Infra\Updater;
@@ -53,7 +52,7 @@ $updater = new Updater($appRoot);
 // Everything used after the code is swapped must already be loaded: the
 // autoloader looks for classes under the old path, which by then holds the
 // new version.
-foreach ([DbBackup::class, BackupCipher::class, \BetterCal\Infra\PrivatePath::class, Migrator::class, Maintenance::class, Setup::class, ReleaseSignature::class, SettingsFile::class, PrivateFiles::class] as $class) {
+foreach ([DbBackup::class, BackupCipher::class, \BetterCal\Infra\PrivatePath::class, Migrator::class, Maintenance::class, Setup::class, ReleaseSignature::class, SettingsFile::class] as $class) {
     class_exists($class);
 }
 
@@ -384,12 +383,6 @@ function finish(array $cfg, Updater $updater): int
             Cli::say('  Code of your own belongs in server/plugins/<name>, which updates keep.');
         }
     }
-    // Private files in the current layout (#142): settings in .env.php, here
-    // and in the previous copy, backups encrypted.
-    foreach (PrivateFiles::secure($cfg) as $line) {
-        Cli::say('  ' . $line);
-    }
-    $state = $updater->readState() ?? $state;
     if (is_file(SettingsFile::plain($appRoot))) {
         Cli::say('  Your settings are still in .env, which this account can\'t convert. Run as its owner:');
         Cli::say('    php ' . $appRoot . '/server/bin/settings.php --convert');
@@ -490,11 +483,9 @@ function rollback(array $cfg, Updater $updater, bool $yes, bool $allowPlain = fa
             || Updater::run(['composer', 'install', '--no-dev', '--no-interaction', '--quiet'], $appRoot . '/server') !== 0) {
             throw new \RuntimeException("Going back to v$from with git failed; check out v$from and run composer install by hand");
         }
-        plainSettingsFor($appRoot, $from);
         Maintenance::codeChanged($appRoot);
         Maintenance::off($appRoot);
     } else {
-        plainSettingsFor((string) $state['previous'], $from);
         $failed = Updater::freePath($updater->parent() . '/' . $updater->name() . '-' . $to . '-rolled-back');
         if (!@rename($appRoot, $failed)) {
             throw new \RuntimeException("Moving $to aside failed; move {$state['previous']} to $appRoot by hand");
@@ -512,36 +503,6 @@ function rollback(array $cfg, Updater $updater, bool $yes, bool $allowPlain = fa
     $updater->writeState($state);
     Cli::say("Back on Better-Cal $from.");
     return 0;
-}
-
-/**
- * Versions before 0.9.83 read only .env. Going back to one, write .env from
- * .env.php so it starts, and say what that means: its settings file is no
- * longer guarded (#142).
- */
-function plainSettingsFor(string $root, string $version): void
-{
-    $config = (string) @file_get_contents($root . '/server/config/config.php');
-    $guarded = SettingsFile::guarded($root);
-    if (str_contains($config, '.env.php') || is_file(SettingsFile::plain($root)) || !is_file($guarded)) {
-        return;
-    }
-    $body = SettingsFile::checkGuard($guarded, (string) file_get_contents($guarded));
-    $mode = fileperms($guarded) & 0777;
-    $old = umask(0077);
-    try {
-        if (@file_put_contents(SettingsFile::plain($root), $body) === false) {
-            throw new \RuntimeException("Better-Cal $version reads its settings from .env, and writing $root/.env failed");
-        }
-    } finally {
-        umask($old);
-    }
-    @chmod(SettingsFile::plain($root), $mode);
-    // That version never reads .env.php; left behind, it would win over a
-    // .env edited meanwhile once a later version is installed again.
-    @unlink($guarded);
-    Cli::say("  Better-Cal $version reads its settings from .env, so .env was written from .env.php. That version");
-    Cli::say('  doesn\'t protect its settings file the way 0.9.83 and later do; update again when you can.');
 }
 
 /** The update lock (Infra\Updater::updateLockName), held until this process ends. */

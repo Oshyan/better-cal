@@ -44,14 +44,11 @@ final class BrowserSubscriptions
         $rows = self::rows($db, $userId, $keepSession, true);
         if ($rows === []) return ['paused' => 0, 'changed' => 0];
         $choice = in_array($decision['choice'] ?? null, ['keep', 'pause'], true) ? $decision['choice'] : 'pause';
-        $reviewed = is_array($decision['reviewed'] ?? null) ? array_fill_keys(array_filter($decision['reviewed'], 'is_string'), true) : null;
-        // A page from before per-row review sends only the version: it then
-        // covers all rows or none.
-        $whole = $reviewed === null && is_string($decision['version'] ?? null) && hash_equals(self::version($rows), $decision['version']);
+        $reviewed = is_array($decision['reviewed'] ?? null) ? array_fill_keys(array_filter($decision['reviewed'], 'is_string'), true) : [];
         $paused = 0;
         $changed = 0;
         foreach ($rows as $row) {
-            $seen = $whole || isset($reviewed[self::fingerprint($row)]);
+            $seen = isset($reviewed[self::fingerprint($row)]);
             if ($seen && $choice === 'keep') {
                 $db->update('calendars', ['created_by_session_hash' => null], 'id = ?', [(int) $row['id']]);
                 continue;

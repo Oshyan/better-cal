@@ -213,15 +213,11 @@ final class Feeds
      * read the same way and recently enough read in full; null asks for the
      * whole feed (no validators sent, whatever comes back parsed and synced).
      * A row kept for another address is never used: its validators belong to
-     * another server. Missing table (code ahead of migration 073): null.
+     * another server.
      */
     private function heldRead(int $calendarId, string $urlKey, string $parseKey): ?array
     {
-        try {
-            $row = $this->db->one('SELECT * FROM feed_reads WHERE calendar_id = ?', [$calendarId]);
-        } catch (\PDOException) {
-            return null;
-        }
+        $row = $this->db->one('SELECT * FROM feed_reads WHERE calendar_id = ?', [$calendarId]);
         if ($row === null
             || !hash_equals((string) $row['url_key'], $urlKey)
             || (string) $row['parse_key'] !== $parseKey
@@ -246,17 +242,8 @@ final class Feeds
             'warning' => $read['warning'],
             'full_at' => $read['fullAt'],
         ];
-        try {
-            $this->db->run('DELETE FROM feed_reads WHERE calendar_id = ?', [$calendarId]);
-            $this->db->insert('feed_reads', $row);
-        } catch (\PDOException $e) {
-            // Before migration 073 there is nowhere to keep it; every poll
-            // reads in full, as before.
-            if (str_contains($e->getMessage(), 'feed_reads')) {
-                return;
-            }
-            throw $e;
-        }
+        $this->db->run('DELETE FROM feed_reads WHERE calendar_id = ?', [$calendarId]);
+        $this->db->insert('feed_reads', $row);
     }
 
     /**

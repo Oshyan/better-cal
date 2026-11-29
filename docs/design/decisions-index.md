@@ -219,6 +219,12 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | How an event came to exist is the source of the write that made it, on any calendar | defect fixed, by the owner's rule of 2026-11-16 | 2026-11-16 |
 | Sync and Storage | Merging two people keeps everything either had | defect fixed, by the owner's rule of 2026-11-16: a merge treats all data connected to either name as connected to the merged person, with nothing dropped | 2026-11-16 |
 | Sync and Storage | A new version reloads the page when nothing would be lost | owner's choice of the rule, built 2026-11-16 | 2026-11-16 |
+| Sync and Storage | Migrations 058, 060 and 064 correct live rows only; their journal halves are gone | removal of compatibility code, 2026-11-28 | 2026-11-28 |
+| Sync and Storage | No guard for code running ahead of its migrations is left in the feed reads, trusted devices, the move guard, feed addresses or subscription provenance | removal of compatibility code, 2026-11-28 | 2026-11-28 |
+| Sync and Storage | Signing out other browsers keeps a feed only when the choice names it | removal of compatibility code, 2026-11-28 | 2026-11-28 |
+| Sync and Storage | The code that updated installs from before 1.0 goes, now that 1.0 is the floor | removal of compatibility code, 2026-11-28 | 2026-11-28 |
+| Sync and Storage | Four server methods with no caller are gone | dead code removed, 2026-11-28 | 2026-11-28 |
+| Sync and Storage | The data corrections from before 1.0 do nothing now | removal of compatibility code, 2026-11-28 | 2026-11-28 |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |

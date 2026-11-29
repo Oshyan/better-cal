@@ -14,8 +14,7 @@ use BetterCal\Support\Time;
  * exempt) lives with the caller, e.g. Domain\LoginGuard; this only counts.
  *
  * A failure to count must never become a failure to sign in: every method
- * swallows database errors and answers as if nothing had been recorded. That
- * also covers the rolling deploy where the code arrives before migration 023.
+ * swallows database errors and answers as if nothing had been recorded.
  */
 final class Throttle
 {

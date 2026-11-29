@@ -44,47 +44,27 @@ final class CalendarMoveGuard
 
     public static function lockCalendar(Db $db, int $calendarId): ?array
     {
-        $lock = $db->forUpdate();
-        try {
-            return $db->one('SELECT * FROM calendars WHERE id = ?' . $lock, [$calendarId]);
-        } catch (\PDOException $e) {
-            $message = strtolower($e->getMessage());
-            if ((string) $e->getCode() === '42S02' || str_contains($message, 'no such table: calendars')) {
-                return null; // narrow unit-test/rolling-install compatibility
-            }
-            throw $e;
-        }
+        return $db->one('SELECT * FROM calendars WHERE id = ?' . $db->forUpdate(), [$calendarId]);
     }
 
     /** The caller must already hold the calendar-row lock when using MySQL. */
     public static function assertMutableLocked(Db $db, int $calendarId): void
     {
-        try {
-            // Under MySQL's default REPEATABLE READ, a plain SELECT could use
-            // a snapshot established before the calendar-row lock was
-            // acquired. A locking read is current, and keeps the universal
-            // calendar -> move lock order used by starts, writers and reset.
-            $lock = $db->forUpdate();
-            $move = $db->one(
-                "SELECT status, cancelled_at FROM calendar_moves
-                 WHERE calendar_id = ? AND status IN ('queued', 'running') AND cancelled_at IS NULL
-                 ORDER BY id DESC LIMIT 1" . $lock,
-                [$calendarId]
-            );
-            $move ??= $db->one(
-                'SELECT status, cancelled_at FROM calendar_moves WHERE calendar_id = ? ORDER BY id DESC LIMIT 1' . $lock,
-                [$calendarId]
-            );
-        } catch (\PDOException $e) {
-            // Rolling upgrade and small unit-test schemas can briefly lack the
-            // moves table. Other database errors are real and must not turn a
-            // security boundary into fail-open behavior.
-            $message = strtolower($e->getMessage());
-            if ((string) $e->getCode() === '42S02' || str_contains($message, 'no such table: calendar_moves')) {
-                return;
-            }
-            throw $e;
-        }
+        // Under MySQL's default REPEATABLE READ, a plain SELECT could use
+        // a snapshot established before the calendar-row lock was
+        // acquired. A locking read is current, and keeps the universal
+        // calendar -> move lock order used by starts, writers and reset.
+        $lock = $db->forUpdate();
+        $move = $db->one(
+            "SELECT status, cancelled_at FROM calendar_moves
+             WHERE calendar_id = ? AND status IN ('queued', 'running') AND cancelled_at IS NULL
+             ORDER BY id DESC LIMIT 1" . $lock,
+            [$calendarId]
+        );
+        $move ??= $db->one(
+            'SELECT status, cancelled_at FROM calendar_moves WHERE calendar_id = ? ORDER BY id DESC LIMIT 1' . $lock,
+            [$calendarId]
+        );
         if ($move === null || ($move['cancelled_at'] ?? null) !== null) {
             return;
         }

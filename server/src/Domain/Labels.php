@@ -83,29 +83,6 @@ final class Labels
         return array_values(array_filter($wanted, static fn(int $i): bool => in_array($i, $owned, true)));
     }
 
-    /**
-     * Names that match no existing person, so an interactive caller can offer
-     * to create them instead of creating them silently. Comparison matches
-     * personIds(): trimmed, and case-insensitive via the column collation.
-     *
-     * @param list<string> $names
-     * @return list<string>
-     */
-    public function unknownPersonNames(int $userId, array $names): array
-    {
-        $unknown = [];
-        foreach ($names as $name) {
-            $name = mb_substr(trim((string) $name), 0, 160);
-            if ($name === '') {
-                continue;
-            }
-            if ($this->db->scalar('SELECT id FROM people WHERE user_id = ? AND name = ?', [$userId, $name]) === null) {
-                $unknown[] = $name;
-            }
-        }
-        return array_values(array_unique($unknown));
-    }
-
     /** Replace an event's people links wholesale. @param list<int> $personIds */
     public function replaceEventPeople(int $eventId, array $personIds): void
     {
@@ -115,18 +92,6 @@ final class Labels
         }
         // A series' people reach each day that doesn't own its own (OwnFields::follow).
         OwnFields::follow($this->db, $eventId, null, ['people']);
-    }
-
-    /**
-     * Link by name, creating people that don't exist yet. This is the right
-     * behaviour only where there is nobody to ask — ICS import, mail ingest,
-     * API clients. Interactive saves send ids (see Events::applyPeoplePatch),
-     * because a name-keyed save turns any stale client name into a brand-new
-     * duplicate person the moment someone is renamed.
-     */
-    public function setEventPeople(int $userId, int $eventId, array $names): void
-    {
-        $this->replaceEventPeople($eventId, $this->personIds($userId, $names));
     }
 
     /** @param list<int> $eventIds @return array{tags:array<int,list<string>>,people:array<int,list<string>>} */

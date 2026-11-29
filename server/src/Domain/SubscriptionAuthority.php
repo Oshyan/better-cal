@@ -32,10 +32,7 @@ final class SubscriptionAuthority
             return null;
         }
 
-        // Migration 037 gives historical/restored ICS rows the fail-closed
-        // legacy_review default. Keep the same result during the brief deploy
-        // window after new PHP is copied but before the migration has run.
-        $origin = (string) ($calendar['subscription_authority'] ?? self::LEGACY_REVIEW);
+        $origin = (string) $calendar['subscription_authority'];
         if ($origin === self::OWNER) {
             return ['status' => 'active', 'origin' => self::OWNER, 'reason' => null];
         }
@@ -109,7 +106,7 @@ final class SubscriptionAuthority
         }
         $userId = (int) ($calendar['user_id'] ?? 0);
         $db->one('SELECT id FROM users WHERE id = ? FOR UPDATE', [$userId]);
-        if ((string) ($calendar['subscription_authority'] ?? self::OWNER) === self::TOKEN) {
+        if ((string) $calendar['subscription_authority'] === self::TOKEN) {
             $tokenId = (int) ($calendar['created_by_token_id'] ?? 0);
             if ($tokenId > 0) {
                 $db->one('SELECT id FROM api_tokens WHERE id = ? AND user_id = ? FOR UPDATE', [$tokenId, $userId]);

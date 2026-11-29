@@ -78,40 +78,20 @@ final class Updater
 
     /**
      * The update record: JSON behind the settings file's guard line, so it
-     * shows as a blank page if the folder is ever served. Versions before
-     * 0.9.83 wrote update-state.json, which is still read (an update from one
-     * of them is finished by this code) and removed on the next write.
+     * shows as a blank page if the folder is ever served.
      */
     public function statePath(): string
     {
         return $this->backupDir() . '/update-state.php';
     }
 
-    private function oldStatePath(): string
-    {
-        return $this->backupDir() . '/update-state.json';
-    }
-
-    /**
-     * When both exist, the newer one: after a rollback to a version before
-     * 0.9.83, that version's updater writes update-state.json beside the
-     * update-state.php this one left, and the new code finishing its update
-     * must read the json.
-     *
-     * @return ?array<string,mixed>
-     */
+    /** @return ?array<string,mixed> */
     public function readState(): ?array
     {
         clearstatcache();
-        $new = @filemtime($this->statePath());
-        $old = @filemtime($this->oldStatePath());
-        if ($new !== false && ($old === false || $new >= $old)) {
-            $raw = @file_get_contents($this->statePath());
-            $nl = $raw === false ? false : strpos($raw, "\n");
-            $raw = $nl === false ? false : substr((string) $raw, $nl + 1);
-        } else {
-            $raw = @file_get_contents($this->oldStatePath());
-        }
+        $raw = @file_get_contents($this->statePath());
+        $nl = $raw === false ? false : strpos($raw, "\n");
+        $raw = $nl === false ? false : substr((string) $raw, $nl + 1);
         $state = $raw === false ? null : json_decode($raw, true);
         return is_array($state) ? $state : null;
     }
@@ -128,7 +108,6 @@ final class Updater
             @chown($this->statePath(), (int) fileowner($this->backupDir()));
             @chgrp($this->statePath(), (int) filegroup($this->backupDir()));
         }
-        @unlink($this->oldStatePath());
     }
 
     /**
@@ -144,31 +123,6 @@ final class Updater
         foreach (glob($this->parent() . '/' . $this->name() . '-*/VERSION') ?: [] as $version) {
             $dir = dirname($version);
             if ($dir !== $this->appRoot && is_dir($dir . '/server') && !is_link($dir)) {
-                $out[] = $dir;
-            }
-        }
-        return $out;
-    }
-
-    /**
-     * The copies whose settings may be converted: ones this updater made
-     * (<name>-<version>, or set aside by a rollback), when their code reads
-     * .env.php or they are the update's previous version, which a rollback
-     * gives its .env back. A copy someone made by hand (better-cal-old, a
-     * staging copy) runs as it is and is never touched.
-     *
-     * @return list<string>
-     */
-    public function convertibleCopies(): array
-    {
-        $pattern = '/^' . preg_quote($this->name(), '/') . '-\d+\.\d+\.\d+(-rolled-back)?(-\d+)?$/';
-        $previous = $this->readState()['previous'] ?? null;
-        $out = [];
-        foreach ($this->siblingCopies() as $dir) {
-            if (preg_match($pattern, basename($dir)) !== 1) {
-                continue;
-            }
-            if ($dir === $previous || str_contains((string) @file_get_contents($dir . '/server/config/config.php'), '.env.php')) {
                 $out[] = $dir;
             }
         }

@@ -232,7 +232,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | The first events request goes out beside the start-up requests (#286, item 4) | choice (1.5.10) | 2026-11-28 |
 | Sync and Storage | A CalDAV calendar-query builds its answer a read per 250 objects and holds it for the request | choice, built |   |
 | Sync and Storage | The window names an edited day's series from the series rows it loaded | choice, built |   |
-| Sync and Storage | The health answer says whether the web server's PHP has OPcache on | choice, built |   |
+| Sync and Storage | The health answer says whether the web server's PHP has OPcache on | choice, built | 2026-11-29 |
 | Sync and Storage | Finished jobs are kept a day when done and a week when failed | choice, built |   |
 | Sync and Storage | A routine job is queued only when it can do something here | choice, built |   |
 | Sync and Storage | The jobs table is read by type and creation, and by status and last change | choice, built; migration 084, indexes only |   |

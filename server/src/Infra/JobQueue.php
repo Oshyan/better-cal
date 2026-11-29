@@ -120,6 +120,27 @@ final class JobQueue
         });
     }
 
+    /**
+     * Queue a job of this type unless one was made within $interval, in any
+     * status (a failed one still holds its type back for its interval), and
+     * only when $canRun, asked after that check, says it can do something
+     * here. Returns the new job's id, or null.
+     *
+     * @param ?\Closure():bool $canRun
+     */
+    public function enqueueIfStale(string $type, string $interval, array $payload = [], ?\Closure $canRun = null, ?\DateTimeImmutable $now = null): ?int
+    {
+        $now ??= Time::nowUtc();
+        $recent = $this->db->scalar(
+            'SELECT id FROM jobs WHERE type = ? AND created_at > ? LIMIT 1',
+            [$type, Time::toDb($now->sub(new \DateInterval($interval)))]
+        );
+        if ($recent !== null || ($canRun !== null && !$canRun())) {
+            return null;
+        }
+        return $this->enqueue($type, $payload);
+    }
+
     /** Is any job of this type pending or running (any payload)? */
     public function hasPending(string $type): bool
     {
@@ -279,7 +300,7 @@ final class JobQueue
 
     /**
      * How long a finished job is kept, by how it finished: a done one is
-     * read only by the "already queued" check (bc_enqueue_if_stale), whose
+     * read only by the "already queued" check (enqueueIfStale), whose
      * longest interval is a day, so a day; a failed one says why something
      * stopped, and is read by a person, so a week.
      */

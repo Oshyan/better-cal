@@ -1377,7 +1377,8 @@ final class GoogleSeries
                 try {
                     $items = [$send('GET', '/' . rawurlencode($googleId), null, null)];
                 } catch (HttpError $e) {
-                    if ((int) ($e->extra['googleStatus'] ?? 0) !== 404) {
+                    // Gone is the one reading of it (a 404 or a 410): no record, as found() gives null.
+                    if (!GoogleWriter::gone($e)) {
                         throw $e;
                     }
                 }

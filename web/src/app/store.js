@@ -444,6 +444,33 @@ export function mergeWindow(startISO, endISO, events, gen = generation, tag = nu
   return true;
 }
 
+// Older than any generation: what a cached answer is held at, so it is
+// never fresh and every answer from the server replaces it.
+const CACHED_GEN = -1;
+
+/**
+ * A window answer the service worker gave from its cache (#297): it may be
+ * from before a change made here or anything fetched since, so it is older
+ * than everything held. It only fills: the stretches nothing holds are held
+ * from it, and of its events only those nothing here knows of are added.
+ * One held already (in a held stretch, there or gone; opened on its own;
+ * a local change) stays as it is. What it fills is never fresh, so it is
+ * asked for again when next needed.
+ */
+export function fillWindow(startISO, endISO, events) {
+  const s = new Date(startISO).getTime();
+  const e = new Date(endISO).getTime();
+  const held = [...state.loadedRanges];
+  const gaps = missingRanges(s, e, held);
+  for (const ev of events) {
+    if (!gaps.some((g) => overlaps(ev, g.start, g.end))) continue;
+    if (state.occ.has(ev.instanceId) || local.has(localKey(ev)) || held.some((r) => overlaps(ev, r.start, r.end))) continue;
+    state.occ.set(ev.instanceId, ev);
+  }
+  for (const g of gaps) holdRange(g.start, g.end, CACHED_GEN);
+  if (gaps.length) set({ occVersion: state.occVersion + 1 });
+}
+
 /**
  * The server said [s, e) is unchanged (a 304 to the tag it was held
  * under, #16): what's held there is what the server would send now, so it

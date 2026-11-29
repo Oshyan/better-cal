@@ -7378,6 +7378,8 @@ await import('./opens-event.mjs');
 await import('./drag-source.mjs');
 // Out-of-date fetched fields are kept and marked stale, one way (#300).
 await import('./stale-records.mjs');
+// A window answered from the worker's cache only fills, and the session re-read after it is no first load (#297).
+await import('./cached-answer.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

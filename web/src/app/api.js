@@ -2,7 +2,7 @@
 // 401 -> login, and generations for window loads (docs/design/loading-model.md)
 // and request ids for search, so out-of-order responses never render.
 
-import { state, set, mergeWindow, keepWindow, heldTag, pruneOccurrenceCache, missingRanges, patchOccurrence, invalidateRecords, toast, freshRanges, recordGeneration, dataGeneration, newGeneration } from './store.js';
+import { state, set, mergeWindow, fillWindow, keepWindow, heldTag, pruneOccurrenceCache, missingRanges, patchOccurrence, invalidateRecords, toast, freshRanges, recordGeneration, dataGeneration, newGeneration } from './store.js';
 import { defineReload, owe, landed, reload, reloadGeneration } from './reloads.js';
 import { toISOWithOffset, dateOfDayKey, localTz } from '../lib/dates.js';
 import { adoptSettings } from './settings.js';
@@ -60,7 +60,8 @@ async function request(path, { method = 'GET', body, formData, signal, ifNoneMat
     // The cached /me deliberately contains no CSRF value. Re-establish the
     // live session before a write; if the device is still offline, keep the
     // calendar explicitly read-only instead of sending a doomed mutation.
-    await fetchMe();
+    // Not a first load: the settings are adopted, the view stays where it is (#297).
+    await fetchMe(authEpoch, { initial: false });
     if (state.offlineReadOnly) throw new ApiError('offline_read_only', 'Offline saved data is read-only', 0);
   }
   if (requestEpoch !== authEpoch) throw new ApiError('session_changed', 'Session changed while the request was in flight', 0);
@@ -120,7 +121,12 @@ async function request(path, { method = 'GET', body, formData, signal, ifNoneMat
     throw new ApiError(err.code || 'error', err.message || res.statusText, res.status, data);
   }
   if (state.serverState) set({ serverState: null });
-  if (res.headers.get('X-BetterCal-Offline') === '1' && requestEpoch === authEpoch) set({ offlineReadOnly: true });
+  // Answered by the service worker from its cache (offline, or the network
+  // slower than its wait): the answer is as old as when it was cached, so
+  // it says so on itself (fromCache) for a caller that holds newer data.
+  const cachedAnswer = res.headers.get('X-BetterCal-Offline') === '1';
+  if (cachedAnswer && requestEpoch === authEpoch) set({ offlineReadOnly: true });
+  if (cachedAnswer && data && typeof data === 'object') Object.defineProperty(data, FROM_CACHE, { value: true });
   // The journal entries this write made that can be undone (entriesOf), on
   // the answer itself: two writes at once can't mix up whose they are.
   const entries = (res.headers.get('X-Undo-Entries') || '').split(',').map(Number).filter((n) => n > 0);
@@ -134,6 +140,12 @@ async function request(path, { method = 'GET', body, formData, signal, ifNoneMat
 
 const UNDO_ENTRIES = Symbol('undo entries');
 const ETAG = Symbol('etag');
+const FROM_CACHE = Symbol('from cache');
+
+/** Whether an answer came from the service worker's cache, not the server. */
+export function fromCache(data) {
+  return !!(data && data[FROM_CACHE]);
+}
 
 /** The ETag an answer came with, or null. */
 export function etagOf(data) {
@@ -147,7 +159,9 @@ export function entriesOf(data) {
 
 // --- session ---------------------------------------------------------------
 
-export async function fetchMe(expectedEpoch = authEpoch) {
+// initial: a first load (boot, sign-in), which also opens the saved default
+// view (adoptSettings); a session re-read before a write is not one.
+export async function fetchMe(expectedEpoch = authEpoch, { initial = true } = {}) {
   if (expectedEpoch !== authEpoch) throw new ApiError('session_changed', 'Session changed while the request was in flight', 0);
   const data = await api('/me');
   if (expectedEpoch !== authEpoch) throw new ApiError('session_changed', 'Session changed while the request was in flight', 0);
@@ -158,7 +172,7 @@ export async function fetchMe(expectedEpoch = authEpoch) {
   set({ authed: true, user: data.user, csrf, offlineReadOnly: csrf === null });
   // /me carries the merged settings object; apply them (view, week start,
   // time format, theme) before anything renders against defaults.
-  adoptSettings(data.user && data.user.settings, { initial: true });
+  adoptSettings(data.user && data.user.settings, { initial });
   return data;
 }
 
@@ -417,6 +431,9 @@ const ms = (isoText) => new Date(isoText).getTime();
 // and those years looked empty. The app now refuses a wider aggregate request
 // and asks the caller to narrow it instead of creating a chunk fan-out.
 const MAX_SPAN_MS = 700 * 864e5;
+// A window answer that came from the service worker's cache: what it held
+// is filled in, and the stretch is still owed (fetchRange, loadWindow).
+const CACHED = 'cached_answer';
 
 // A series with more occurrences in one window than the server will expand
 // (1,000; an hourly series, say) is named in the response instead of quietly
@@ -493,6 +510,12 @@ async function fetchRange(s, e) {
         break;
       }
       const events = data.events || [];
+      // From the service worker's cache (#297): older than anything held,
+      // so it only fills what nothing holds, and the stretch is still owed.
+      if (fromCache(data)) {
+        fillWindow(iso(a), iso(e), events);
+        throw new ApiError(CACHED, 'Showing saved data; the server did not answer in time', 0);
+      }
       const capped = Array.isArray(data.capped) ? data.capped : [];
       const cut = capped.length && n < CAPPED_REQUESTS ? completeUntil(events, capped) : null;
       if (cut !== null && cut > a) {
@@ -673,6 +696,13 @@ export async function loadWindow(startISO, endISO) {
     if (!isView()) return false;
     if (err && err.code === 'event_window_too_large') return limited(err.message || LIMITED_CACHE);
     owe('window');
+    // Answered from the cache: its days show what was saved on this device
+    // (the offline banner says so), and the window is asked for again with
+    // the change check's others. Nothing failed to show.
+    if (err && err.code === CACHED) {
+      if (state.windowStatus && state.windowStatus.kind === 'loading') set({ windowStatus: null });
+      return false;
+    }
     set({ windowStatus: { kind: 'failed', offline: !!(err && err.code === 'offline') } });
     return false;
   }

@@ -168,8 +168,23 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
         return array_map(fn(array $row): array => $this->objectMeta($row), $rows);
     }
 
+    /**
+     * Objects a calendar-query answered with, built in one read per 250 and
+     * held for the request (calendar id => uid => object): the library then
+     * fetches each answered object on its own (getCalendarObject), and is
+     * given the held one rather than a read per object. Any write in the
+     * request lets go of them all, so nothing held outlives a change.
+     *
+     * @var array<int,array<string,array<string,mixed>>>
+     */
+    private array $held = [];
+
     public function getCalendarObject($calendarId, $objectUri)
     {
+        $uid = DavIcs::uidFromObjectUri((string) $objectUri);
+        if ($uid !== null && isset($this->held[(int) $calendarId][$uid])) {
+            return $this->held[(int) $calendarId][$uid];
+        }
         $objects = $this->getMultipleCalendarObjects($calendarId, [(string) $objectUri]);
         return $objects === [] ? null : $objects[0];
     }
@@ -183,6 +198,25 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
                 $uids[] = $uid;
             }
         }
+        $out = [];
+        foreach (array_chunk($uids, self::READ_CHUNK) as $chunk) {
+            array_push($out, ...$this->objectsFor((int) $calendarId, $chunk));
+        }
+        return $out;
+    }
+
+    /** How many objects one read builds (getMultipleCalendarObjects, calendarQuery). */
+    private const READ_CHUNK = 250;
+
+    /**
+     * The objects of these UIDs, in their order, from one read of their rows
+     * and one of their trip links; a UID with no live series row has none.
+     *
+     * @param list<string> $uids
+     * @return list<array<string,mixed>>
+     */
+    private function objectsFor(int $calendarId, array $uids): array
+    {
         if ($uids === []) {
             return [];
         }
@@ -190,7 +224,7 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
         $rows = $this->db->all(
             "SELECT * FROM events WHERE calendar_id = ? AND uid IN $in AND deleted_at IS NULL
              ORDER BY recurrence_instance_utc IS NOT NULL, recurrence_instance_utc, id",
-            [(int) $calendarId, ...$params]
+            [$calendarId, ...$params]
         );
 
         $masters = [];
@@ -246,14 +280,17 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
      * the app's expander (DavTimeRange), so an object is in the range when
      * an occurrence the calendar's window shows overlaps it; whatever else
      * the filter asks (property and text matches, other components, a time
-     * range on an alarm) is the library's validator's, over the same bodies
-     * fetched one by one as before, and an object must pass both.
+     * range on an alarm) is the library's validator's, over the same bodies,
+     * and an object must pass both. The bodies are built a read per 250
+     * objects (answer()), and those answered are held for the library's
+     * fetch of each.
      */
     public function calendarQuery($calendarId, array $filters)
     {
         [$rest, $ranges] = DavTimeRange::split($filters);
         if ($ranges === []) {
-            return parent::calendarQuery($calendarId, $filters);
+            $uids = array_map(static fn(array $o): string => (string) DavIcs::uidFromObjectUri((string) $o['uri']), $this->getCalendarObjects($calendarId));
+            return $this->answer((int) $calendarId, $uids, $filters, false);
         }
         $rows = $this->db->all(
             'SELECT id, uid, start_utc, end_utc, all_day, tzid, rrule, exdates_json, recurrence_parent_id, recurrence_instance_utc
@@ -275,7 +312,7 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
         $everyEvent = DavTimeRange::holdsForEveryEvent($rest);
         // One budget for the request, as the calendar's window has.
         $budget = \BetterCal\Support\ExpansionBudget::standard();
-        $result = [];
+        $inRange = [];
         foreach ($masters as $uid => $master) {
             foreach ($ranges as $range) {
                 try {
@@ -287,9 +324,30 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
                     continue 2;
                 }
             }
-            $uri = DavIcs::objectUri((string) $uid);
-            if ($everyEvent || $this->validateFilterForObject(['calendarid' => (int) $calendarId, 'uri' => $uri], $rest)) {
-                $result[] = $uri;
+            $inRange[] = (string) $uid;
+        }
+        return $this->answer((int) $calendarId, $inRange, $rest, $everyEvent);
+    }
+
+    /**
+     * The URIs of these objects that pass the library's validator over
+     * $filters (all of them when $everyEvent), building their bodies a read
+     * per READ_CHUNK and holding each one answered for the request; one not
+     * answered is let go with its chunk.
+     *
+     * @param list<string> $uids
+     * @return list<string>
+     */
+    private function answer(int $calendarId, array $uids, array $filters, bool $everyEvent): array
+    {
+        $result = [];
+        foreach (array_chunk($uids, self::READ_CHUNK) as $chunk) {
+            foreach ($this->objectsFor($calendarId, $chunk) as $object) {
+                if ($everyEvent || $this->validateFilterForObject($object, $filters)) {
+                    $uid = (string) DavIcs::uidFromObjectUri((string) $object['uri']);
+                    $this->held[$calendarId][$uid] = $object;
+                    $result[] = (string) $object['uri'];
+                }
             }
         }
         return $result;
@@ -309,6 +367,7 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
 
     public function deleteCalendarObject($calendarId, $objectUri)
     {
+        $this->held = [];
         $calendar = $this->calendarRow($calendarId);
         $this->assertWritable($calendar);
         return $this->undo->write((int) $calendar['user_id'], function () use ($calendarId, $objectUri, $calendar) {
@@ -355,6 +414,7 @@ final class CalendarBackend extends AbstractBackend implements SyncSupport
     /** Upsert one calendar object (PUT): master by (calendar_id, uid), overrides by instance. */
     private function putObject(int $calendarId, string $objectUri, string $calendarData): ?string
     {
+        $this->held = [];
         $calendar = $this->calendarRow($calendarId);
         $this->assertWritable($calendar);
 

@@ -838,18 +838,12 @@ export async function copyEventAt({ instanceId, newStart, newEnd }) {
   }
 }
 
-const ATTENDANCE_CYCLE = ['none', 'interested', 'going', 'hidden'];
 const ATTENDANCE_TOASTS = {
   none: 'Attendance cleared',
   interested: 'Marked interested',
   going: 'Marked going',
   hidden: 'Hidden',
 };
-
-export async function cycleAttendance(occ) {
-  const next = ATTENDANCE_CYCLE[(ATTENDANCE_CYCLE.indexOf(occ.attendance || 'none') + 1) % ATTENDANCE_CYCLE.length];
-  return setAttendance(occ, next);
-}
 
 // Triage toggle: clicking the active state resets to none.
 // What an event is to me: planned, maybe, available, hidden. On my own

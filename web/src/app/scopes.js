@@ -5,14 +5,13 @@
 // refuses for every occurrence of that calendar. The server's refusal stays
 // the backstop; this only keeps a person from picking it and waiting.
 //
-// - Every calendar that takes edits takes every scope: since 1.5.4 a Google
-//   calendar's series goes through the model like any other (GoogleSeries),
-//   "This and following" included. A scope a calendar kind refused for
-//   every occurrence would be left out here with its reason in one line
-//   (planwords.js UNOFFERED); none is.
+// Every calendar that takes edits takes every scope: since 1.5.4 a Google
+// calendar's series goes through the model like any other (GoogleSeries),
+// "This and following" included. So every repeating event is offered all
+// three, and `why` (the reason a scope is left out, which the choosers
+// show) is null.
 
 import { state } from './store.js';
-import { unofferedWords } from '../lib/planwords.js';
 
 /**
  * The scopes a change to occ can take, in the order they are offered, and
@@ -21,10 +20,8 @@ import { unofferedWords } from '../lib/planwords.js';
  * @param {object} occ
  * @returns {{scopes: string[], why: string|null}}
  */
-export function seriesScopes(occ) {
-  const cal = occ ? state.calendars.find((c) => c.id === occ.calendarId) : null;
-  const why = cal && cal.provider === 'google' ? unofferedWords('google') : null;
-  return { scopes: why ? ['this', 'all'] : ['this', 'following', 'all'], why };
+export function seriesScopes(_occ) {
+  return { scopes: ['this', 'following', 'all'], why: null };
 }
 
 const CHIP_LABELS = { this: 'This event', following: 'This + following' };

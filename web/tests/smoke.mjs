@@ -7388,6 +7388,8 @@ await import('./trip-members.mjs');
 await import('./page-top.mjs');
 // Shortcuts: drawn one way, named in tooltips from the table, and reaching their action from any focus (#340, #339, #341).
 await import('./key-dispatch.mjs');
+// Undoing a plugin run says what was skipped or kept (#250).
+await import('./plugin-undo-words.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

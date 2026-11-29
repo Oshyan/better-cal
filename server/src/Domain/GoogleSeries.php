@@ -852,8 +852,8 @@ final class GoogleSeries
         $row = $this->writer->rowByGoogleId((int) $calendar['id'], $googleId);
         if ($row !== null && $row['recurrence_parent_id'] !== null) {
             $row = $this->db->one('SELECT * FROM events WHERE id = ? AND deleted_at IS NULL', [(int) $row['recurrence_parent_id']]);
-        } elseif ($row === null && ($cut = strrpos($googleId, '_')) !== false) {
-            $row = $this->writer->rowByGoogleId((int) $calendar['id'], substr($googleId, 0, $cut));
+        } elseif ($row === null && ($instance = GoogleWriter::instanceOf($googleId)) !== null) {
+            $row = $this->writer->rowByGoogleId((int) $calendar['id'], $instance['series']);
         }
         if ($row === null || empty($row['google_event_id'])) {
             return [null, []];

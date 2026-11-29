@@ -14,7 +14,7 @@ import { useStore, set, state, insertOccurrence, toast } from './store.js';
 import { api, ensureRangeLoaded } from './api.js';
 import { Skeleton } from './PageShell.js';
 import {
-  openDetail, attachToTrip, detachFromTrip, deleteTripOnly, deleteTripAndMembers, editFromView,
+  openDetail, attachToTrip, detachFromTrip, deleteTripOnly, deleteTripAndMembers, editFromView, deleteEvent, moveTrip,
 } from './actions.js';
 import { CalDot, TripBadge, LinkIcon, Icon, PinIcon } from '../ui/icons.js';
 import { onOutsidePress, insideAny } from '../ui/outside.js';
@@ -88,6 +88,40 @@ function TripMap({ points }) {
     return () => { disposed = true; if (map) map.remove(); };
   }, [key, state.darkMode]); // eslint-disable-line
   return html`<div class="bc-map-wrap bc-tr-map"><div class="bc-tr-mapel" ref=${elRef} role="img" aria-label="Map of this trip's places"></div></div>`;
+}
+
+
+// How many events a trip holds, the whole list whatever range is loaded (the
+// open trip reads the same request), or null when the request fails. A
+// question about a trip "and its events" is asked only when this is more
+// than none (#337): with none, both answers do the same thing.
+export async function tripEventCount(occ) {
+  try {
+    const d = await api('/events/' + occ.eventId + '/links');
+    return (d.events || []).length;
+  } catch {
+    return null;
+  }
+}
+
+// A trip dropped on another day: with events, which of them move with it is
+// asked at the drop point; with none, both answers are the same move, made at
+// once. Not known (the request failed): asked, as before.
+export async function moveTripAsking({ occ, deltaDays, at }) {
+  if (await tripEventCount(occ) === 0) { moveTrip(occ, deltaDays, false); return; }
+  set({
+    dropChoice: {
+      x: at.x,
+      y: at.y,
+      title: 'Move "' + (occ.title || 'trip') + '"',
+      options: [
+        { label: 'Trip only', value: 'only' },
+        { label: 'Trip + events', value: 'members' },
+        { label: 'Cancel', value: null },
+      ],
+      cb: (v) => { if (v) moveTrip(occ, deltaDays, v === 'members'); },
+    },
+  });
 }
 
 export function TripSheetBody({ occ, cal, panel = false, full = true, bodyRef }) {
@@ -168,13 +202,18 @@ export function TripSheetBody({ occ, cal, panel = false, full = true, bodyRef })
     <${Icon} name=${icon} size=${18} /><span>${label}</span>
   </button>`;
   const calName = (cal && cal.name) || 'Calendar';
+  // A trip known to hold no events is deleted as an event is, at once with
+  // Undo; otherwise (it has some, or they are still loading) the question.
+  const empty = links.status === 'ok' && members.length === 0;
+  const deleteWhole = () => deleteEvent(occ, 'all');
+  const deleteAsked = () => (empty ? deleteWhole() : setConfirmDelete(true));
   const menu = moreOpen && html`<${TripMenu} onClose=${() => setMoreOpen(false)} phone=${!panel}>
     ${!panel && item('plus', 'Add events to this trip', startAdding)}
     ${item('calendar', 'New event in this trip', newInTrip)}
     ${cal && html`<hr /><div class="bc-es-mh" role="presentation"><${CalDot} cal=${cal} />Calendar: ${calName}</div>
       ${item('settings', 'Calendar settings', () => set({ popover: null, manageCal: cal.id }))}`}
     <hr />
-    ${item('trash', 'Delete trip…', () => setConfirmDelete(true), 'is-danger')}
+    ${item('trash', empty ? 'Delete trip' : 'Delete trip…', deleteAsked, 'is-danger')}
   <//>`;
 
   const tools = panel && html`<div class="bc-es-tools" role="toolbar" aria-label="Trip actions">
@@ -195,13 +234,15 @@ export function TripSheetBody({ occ, cal, panel = false, full = true, bodyRef })
     ${confirmDelete && html`<div class="bc-trip-confirm">
       <span>Delete this trip?</span>
       <div class="bc-trip-confirm-row">
-        <button type="button" class="bc-btn" onClick=${() => deleteTripOnly(occ)}>Remove trip only</button>
-        <button type="button" class="bc-btn bc-btn-danger" disabled=${links.status !== 'ok'}
-          onClick=${() => deleteTripAndMembers(occ, members)}
-        >Delete trip and its ${members.length} ${members.length === 1 ? 'event' : 'events'}</button>
+        ${empty
+          ? html`<button type="button" class="bc-btn bc-btn-danger" onClick=${deleteWhole}>Delete trip</button>`
+          : html`<button type="button" class="bc-btn" onClick=${() => deleteTripOnly(occ)}>Remove trip only</button>
+            <button type="button" class="bc-btn bc-btn-danger" disabled=${links.status !== 'ok'}
+              onClick=${() => deleteTripAndMembers(occ, members)}
+            >Delete trip and its ${members.length} ${members.length === 1 ? 'event' : 'events'}</button>`}
         <button type="button" class="bc-btn" onClick=${() => setConfirmDelete(false)}>Cancel</button>
       </div>
-      <span class="bc-trip-confirm-note">Remove trip only keeps the events on their calendars</span>
+      ${!empty && html`<span class="bc-trip-confirm-note">Remove trip only keeps the events on their calendars</span>`}
     </div>`}
 
     <div class="bc-es-head">

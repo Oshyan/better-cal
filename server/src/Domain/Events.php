@@ -2575,25 +2575,21 @@ final class Events
     }
 
     /**
-     * An event that doesn't repeat (or a series' calendar move from an old
-     * client: see patchAllPlanned for every whole-series edit). A calendar
-     * change carries its edited days along.
+     * A row that is not a repeating event's own: an event that doesn't
+     * repeat, or an edited day's row changed with no scope. Every change to
+     * a repeating event as a whole, a move of calendar included, is
+     * patchAllPlanned's (patchLocked sends it there).
      */
     private function patchAll(int $userId, array $event, array $in): void
     {
         $id = (int) $event['id'];
         $beforeLinks = Undo::linksOf($this->db, [$id]);
         $fields = $this->columnPatch($event, $in);
-        $movesCalendar = isset($fields['calendar_id']) && !empty($event['rrule']);
-        $overridesBefore = $movesCalendar ? $this->db->all('SELECT * FROM events WHERE recurrence_parent_id = ? AND deleted_at IS NULL', [$id]) : [];
 
-        $this->db->tx(function () use ($id, $userId, $fields, $in, $movesCalendar, $event): void {
+        $this->db->tx(function () use ($id, $userId, $fields, $in, $event): void {
             if ($fields !== []) {
                 $fields['updated_at'] = Time::nowDb();
                 $this->db->update('events', $fields, 'id = ?', [$id]);
-                if ($movesCalendar) {
-                    $this->db->run('UPDATE events SET calendar_id = ? WHERE recurrence_parent_id = ?', [$fields['calendar_id'], $id]);
-                }
             }
             if (array_key_exists('tagNames', $in) && is_array($in['tagNames'])) {
                 $this->labels->setEventTags($userId, $id, $in['tagNames']);
@@ -2603,17 +2599,13 @@ final class Events
         });
 
         $after = $this->get($userId, $id);
-        $overridesAfter = [];
-        foreach ($overridesBefore as $ov) {
-            $overridesAfter[] = $this->db->one('SELECT * FROM events WHERE id = ?', [(int) $ov['id']]);
-        }
         $this->undo->record(
             $userId,
             'event',
             $id,
             'update',
-            ['events' => array_merge([$event], $overridesBefore)] + $beforeLinks,
-            ['events' => array_merge([$after], array_values(array_filter($overridesAfter)))] + Undo::linksOf($this->db, [$id])
+            ['events' => [$event]] + $beforeLinks,
+            ['events' => [$after]] + Undo::linksOf($this->db, [$id])
         );
         ChangeLog::recordUpdate($this->db, $event, $after);
     }
@@ -3600,12 +3592,9 @@ final class Events
         // All-day events are dates, stored one way (0.9.16): UTC midnights,
         // tzid UTC. The zone the stored boundaries are dated in is kept for
         // the conversion: the event's own zone for a timed event becoming
-        // all-day, and for an all-day event stored the old way (local
-        // midnights), which is converted the first time it's edited.
+        // all-day.
         $floorTz = Time::zone($tzid);
-        $legacyDay = false;
         if ($allDay) {
-            $legacyDay = (int) $current['all_day'] === 1 && Time::normalizeTzid((string) $current['tzid']) !== 'UTC';
             if (Time::normalizeTzid((string) $current['tzid']) !== 'UTC' || isset($in['tzid'])) {
                 $fields['tzid'] = 'UTC';
             }
@@ -3615,7 +3604,7 @@ final class Events
         // A change of kind is a change of both boundaries, sent or not: an
         // all-day setting sent alone makes the dates of the times it had.
         $kindChanges = $allDay !== ((int) $current['all_day'] === 1);
-        if (isset($in['start']) || isset($in['end']) || $legacyDay || $kindChanges) {
+        if (isset($in['start']) || isset($in['end']) || $kindChanges) {
             $curStart = Time::fromDb((string) $current['start_utc']);
             $curEnd = Time::fromDb((string) $current['end_utc']);
             if ($allDay) {

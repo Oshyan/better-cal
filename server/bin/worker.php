@@ -326,9 +326,11 @@ try {
                     $modelAdmissions = (new BetterCal\Domain\ModelAdmission($db))->prune();
                     $externalAdmissions = (new BetterCal\Domain\ExternalActionAdmission($db))->prune();
                     $httpCache = BetterCal\Plugin\PluginHost::pruneHttpCache($db);
+                    // The CalDAV journal's rows no sync reads (ChangeLog::pruneSuperseded).
+                    $davChanges = BetterCal\Dav\ChangeLog::pruneSuperseded($db);
                     echo bc_ts() . ' activity_prune cleared=' . $result['snapshotsCleared']
                         . ' deleted=' . $result['deleted'] . ' plugin_rows=' . $result['pluginRowsForgotten'] . ' model_admissions=' . $modelAdmissions
-                        . ' external_action_admissions=' . $externalAdmissions . ' http_cache=' . $httpCache . "\n";
+                        . ' external_action_admissions=' . $externalAdmissions . ' http_cache=' . $httpCache . ' dav_changes=' . $davChanges . "\n";
                     break;
                 case 'update_check':
                     $result = $updates->check(true);
@@ -422,7 +424,8 @@ function bc_enqueue_recurring(Db $db, JobQueue $queue, array $cfg, BetterCal\Dom
     // Mail ingest polls the calendar@ mailbox every ~2 minutes, when there is one.
     $queue->enqueueIfStale('mail_ingest', 'PT2M', canRun: static fn(): bool => (new MailFetcher($cfg))->isConfigured());
     // Activity retention: snapshots kept 7 days, log rows 90 (docs/api-contract.md).
-    // Also expired rows of the shared HTTP cache (plugin fetches, event pages).
+    // Also expired rows of the shared HTTP cache (plugin fetches, event pages)
+    // and the CalDAV journal's rows a newer row of their object supersedes.
     $queue->enqueueIfStale('activity_prune', 'P1D');
     // Coordinates for anything with an address and none yet, upcoming first:
     // not when looking places up is turned off (BETTERCAL_PLACE_SEARCH=off),

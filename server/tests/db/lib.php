@@ -168,6 +168,12 @@ const DAV_JOURNAL_KNOWN = [
         'google series: an insert whose answer was lost is retried, found by its id and carried on' => DAV_JOURNAL_RECOVERY,
         'google series: an insert whose answer was lost, the event then cancelled at Google: Finish makes it live again by the one conditional write, its body only what differs from the read, If-Match that read\'s etag' => DAV_JOURNAL_RECOVERY,
     ],
+    'google-snapshot-size.test.php' => [
+        'google snapshot size: a delta with a change on a calendar too large is refused before its rows load' => DAV_JOURNAL_FIXTURE,
+        'google snapshot size: a whole read of a calendar too large is refused before its sync' => DAV_JOURNAL_FIXTURE,
+        'google snapshot size: an unchanged delta loads no row and is not refused' => DAV_JOURNAL_FIXTURE,
+        'google snapshot size: the same calendar with room to spare polls as ever' => DAV_JOURNAL_FIXTURE,
+    ],
     'google-split-switch.test.php' => [
         'split to all-day over a renamed day at 00:00 UTC: no hidden-days refusal, the change goes through, every day shows here and at Google' => DAV_JOURNAL_SPLIT,
     ],

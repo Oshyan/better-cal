@@ -13,13 +13,14 @@ declare(strict_types=1);
 
 use BetterCal\Domain\Feeds;
 use BetterCal\Infra\Db;
+use BetterCal\Infra\FeedCredentials;
 use BetterCal\Infra\JobQueue;
 
 return static function (Db $db): void {
     $u = freshUser($db);
     $queue = new JobQueue($db);
     $calendar = static fn(string $name): int => (int) $db->insert('calendars', ['user_id' => $u, 'name' => $name, 'kind' => 'subscribed', 'color' => '#336699',
-        'source_url' => 'https://feed.example.test/' . rawurlencode($name) . '.ics', 'subscription_authority' => 'owner', 'poll_interval_minutes' => 60]);
+        'source_url' => FeedCredentials::sealSourceUrl('https://feed.example.test/' . rawurlencode($name) . '.ics', str_repeat('s', 32)), 'subscription_authority' => 'owner', 'poll_interval_minutes' => 60]);
     // One poll as the worker runs it: [the job's status after,
     // the calendar's poll status, the health streak].
     $poll = static function (int $calendarId, \Closure $answer) use ($db, $queue): array {

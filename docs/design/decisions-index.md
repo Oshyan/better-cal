@@ -68,6 +68,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Trips and Links | A tag is offered while an event carries it, read from the links each time (#134) | choice, built for 1.5.8 | 2026-11-15 |
 | Trips and Links | A tag's name that a person types in the app is one the `#` marker can write; the API takes any name (#310) | the owner's choice, built for 1.5.8 | 2026-11-15 |
 | Trips and Links | A question about a trip and its events is asked only when the trip holds events | choice (#337) |   |
+| Trips and Links | Delete or Backspace on an open trip asks what its menu's Delete asks | defect fixed |   |
 | Quick Add | A date already past this year means next year | choice |   |
 | Quick Add | "At 7" | choice |   |
 | Quick Add | A day range with a time range | choice, with its correction built for 1.5.1 | 2026-11-05 |

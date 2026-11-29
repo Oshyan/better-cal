@@ -7403,6 +7403,8 @@ await import('./cached-answer.mjs');
 await import('./back-stack.mjs');
 // A start coming back where you were asks for its day's window as early as one on today (#286, item 4).
 await import('./resumed-first-window.mjs');
+// Delete or Backspace on an open trip asks what its menu's Delete asks.
+await import('./trip-delete-key.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

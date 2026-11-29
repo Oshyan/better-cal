@@ -208,6 +208,14 @@ export function TripSheetBody({ occ, cal, panel = false, full = true, bodyRef })
   const empty = links.status === 'ok' && members.length === 0;
   const deleteWhole = () => deleteEvent(occ, 'all');
   const deleteAsked = () => (empty ? deleteWhole() : setConfirmDelete(true));
+  // Delete or Backspace with the trip open (keyboard.js deleteEvent) asks
+  // here, the way the menu's Delete does.
+  const deletePrompt = useStore((s) => s.deletePrompt);
+  useEffect(() => {
+    if (deletePrompt !== occ.instanceId) return;
+    set({ deletePrompt: null });
+    deleteAsked();
+  }, [deletePrompt, occ.instanceId]); // eslint-disable-line
   const menu = moreOpen && html`<${TripMenu} onClose=${() => setMoreOpen(false)} phone=${!panel}>
     ${!panel && item('plus', 'Add events to this trip', startAdding)}
     ${item('calendar', 'New event in this trip', newInTrip)}

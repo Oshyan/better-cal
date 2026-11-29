@@ -95,7 +95,6 @@ Filters that say what they do and can do more, a note of your own on any event, 
 
 ## 1.8: Connections and offline
 
-- Feed refreshes skip feeds that haven't changed ([#179](https://github.com/Oshyan/better-cal/issues/179))
 - What you've loaded stays readable offline ([#17](https://github.com/Oshyan/better-cal/issues/17))
 - Connect CalDAV calendars (iCloud, Fastmail, Nextcloud), then Microsoft ([#137](https://github.com/Oshyan/better-cal/issues/137))
 

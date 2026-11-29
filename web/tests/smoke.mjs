@@ -7380,6 +7380,8 @@ await import('./drag-source.mjs');
 await import('./stale-records.mjs');
 // A window answered from the worker's cache only fills, and the session re-read after it is no first load (#297).
 await import('./cached-answer.mjs');
+// The phone's Back over search, the event sheet and the editor: entries stack, none pushed during a Back (#331).
+await import('./back-stack.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

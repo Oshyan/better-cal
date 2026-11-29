@@ -46,7 +46,7 @@ import { creationLine } from '../lib/seriesplan.js';
 import { seriesScopes } from './scopes.js';
 import { timeOf, comparedOne } from './googlechange.js';
 import { fieldNoun, useSeriesLabel } from '../lib/planwords.js';
-import { stepBack } from './historysteps.js';
+import { stepBack, afterHistorySettles, holdEntry, stackDepth } from './historysteps.js';
 
 const BYDAY = [['MO', 'Mon'], ['TU', 'Tue'], ['WE', 'Wed'], ['TH', 'Thu'], ['FR', 'Fri'], ['SA', 'Sat'], ['SU', 'Sun']];
 
@@ -706,29 +706,38 @@ export function EditorDrawer() {
   }, [opening]);
 
   // Phone (0.6.0): the editor is a full screen, so Back closes it, the way
-  // it closes the event sheet. Opened from that sheet (Edit), it takes over
-  // the sheet's history entry instead of stacking a second one, and the
-  // sheet leaves the entry for it (EventPopover).
+  // it closes the event sheet. Opened from that sheet (Edit), it stacks its
+  // entry above the sheet's, which the sheet leaves in place, so Back lands
+  // on the sheet's entry and the sheet comes back on it (#331,
+  // historysteps.js holdEntry).
   const phoneOpen = !!editor && (() => { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } })();
   useEffect(() => {
     if (!phoneOpen) return undefined;
-    // Back from a reload (0.9.1) the editor's entry is already there.
-    if (history.state && history.state.bcEditor) { /* adopt */ }
-    else if (history.state && history.state.bcSheet) history.replaceState({ bcEditor: 1 }, '');
-    else history.pushState({ bcEditor: 1 }, '');
+    let held = false;
     let popped = false;
     const onPop = () => {
       popped = true;
+      // The event comes back only on its sheet's own entry, where this Back
+      // landed: never one pushed during it (a reload that kept the editor's
+      // entry and not the sheet's under it).
+      if (state.editor && state.editor.returnTo && !(history.state && history.state.bcSheet)) set({ editor: { ...state.editor, returnTo: null } });
       if (state.editorDirty) discardEditorWithUndo();
       else set({ editor: null, editorDirty: false, ...editorReturn(state.editor) });
     };
-    window.addEventListener('popstate', onPop);
+    // Back from a reload (0.9.1) the editor's entry is already there.
+    const cancel = afterHistorySettles(() => {
+      holdEntry({ bcEditor: 1 }, (st) => !!st.bcEditor);
+      held = true;
+      window.addEventListener('popstate', onPop);
+    });
     return () => {
+      cancel();
       window.removeEventListener('popstate', onPop);
-      // Back to the event it was opened from (0.7.3): the sheet takes this entry again.
-      if (!popped && history.state && history.state.bcEditor) {
-        if (state.popover) history.replaceState({ bcSheet: 1 }, '');
-        else stepBack(1);
+      // Back to the event it was opened from (0.7.3): this entry comes off
+      // and the sheet adopts its own under it. Closed any other way (Save),
+      // every entry stacked there comes off.
+      if (held && !popped && history.state && history.state.bcEditor) {
+        stepBack(state.popover ? 1 : stackDepth());
       }
     };
   }, [phoneOpen]);

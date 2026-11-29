@@ -254,6 +254,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | A day an undo does not bring back is named with what referred to it | defect fixed | 2027-01-06 |
 | Sync and Storage | A start that comes back where you were asks for its first window as early as one on today | choice, built |   |
 | Sync and Storage | Settings, System shows whether the web server's PHP has OPcache on | choice, built |   |
+| Sync and Storage | Which reads may be a cached answer, and what each does with one | inventory, no code change | 2026-11-29 |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |

@@ -7407,6 +7407,8 @@ await import('./resumed-first-window.mjs');
 await import('./trip-delete-key.mjs');
 // Settings, System says whether the web server's PHP has OPcache on (#291).
 await import('./settings-opcache.mjs');
+// Which reads the service worker may answer from its cache, and an event's own record is not one (#297).
+await import('./cache-readers.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

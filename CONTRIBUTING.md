@@ -29,6 +29,8 @@ tools/gates.sh run unit smoke-UTC                     # some suites by name
 
 `run` takes suite names or groups: `php` (the unit suite, the Google stand-in's three tests, the deploy privilege-boundary tests), `node` (the smoke suite once per zone, the module graph and HTML/CSS cross-check, the MCP server, CI's pins, the vendored libraries, the dependency-watch, release-manifest and release-notes tests), `release` (the release and signing checks, which need Python), `light` (those three) and `db`.
 
+Four opt-in checks are in the list too, in the `live` group, which nothing runs by default (no level, CI job or deploy): `resources-live` and `files-live` need an empty disposable database of their own and start a `php -S` server, `mail-live` needs Docker for a throwaway mail server and SMTP sink, and `files-linux` needs root in a disposable Linux container. `tools/gates.sh list live` shows them; `tools/gates.sh run NAME` runs one, and each refuses to start without what it needs.
+
 ### Gates: Three Levels
 
 `tools/gates.sh` runs the suites above at the level the moment needs, side by side, one line per gate. Run what fits; running the heaviest level at every step only slows the work down.

@@ -14,7 +14,7 @@
 #                                        each harness mode as shipped, and the whole
 #                                        mutation list. Everything that can runs at once.
 #   tools/gates.sh run NAME ...          the suites named, or every suite of a group named
-#                                        (php, node, release, light, db, mutations, probes).
+#                                        (php, node, release, light, db, mutations, probes, live).
 #   tools/gates.sh seed MODE [CASES]     the recorded seed in one harness mode (local,
 #                                        google, interleave) at CI's count unless CASES.
 #   tools/gates.sh list [NAME ...]       the suites a run of those names would start.
@@ -123,6 +123,16 @@ suites() {
   suite db db php server/tests/db/run.php
   suite mutations mutations php tools/edit-harness/mutations/run.php --jobs "$MUTATION_JOBS"
   suite oracle-probes probes ./tools/edit-harness/run.sh --interleave --oracle-probes
+  # The live group: opt-in checks against services set up for them alone. No level, CI job or deploy runs them; run
+  # one by name. Each refuses to start without what it needs.
+  # Needs BC_RESOURCE_DSN, an empty disposable database named bc_phase6 on 127.0.0.1, and starts a php -S server.
+  suite resources-live live php server/tests/resources-live.php
+  # Needs BC_FILES_TEST_DSN, an empty disposable database named bc_files_security on 127.0.0.1, and starts a php -S server.
+  suite files-live live php server/tests/files-live.php
+  # Needs Docker: a disposable MariaDB, IMAP server and loopback SMTP sink, in containers it makes and removes.
+  suite mail-live live bash scripts/tests/mail-security-live.sh
+  # Needs root in a disposable Linux container (BC_FILES_DISPOSABLE_CONTAINER=1, the code at /code): it makes Linux users.
+  suite files-linux live bash scripts/tests/files-linux.sh
 }
 
 # want <names...>: start every suite of the list those names select.
@@ -174,7 +184,7 @@ engine_changed() {
 
 if [ "$LEVEL" = list ]; then
   LISTING=1
-  want "${@:-light db mutations probes}"
+  want "${@:-light db mutations probes live}"
   exit 0
 fi
 echo "gates: $LEVEL on $(git log -1 --format=%h 2>/dev/null || echo 'a tree without history'), logs in $LOG"

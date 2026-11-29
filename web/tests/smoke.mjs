@@ -7405,6 +7405,8 @@ await import('./back-stack.mjs');
 await import('./resumed-first-window.mjs');
 // Delete or Backspace on an open trip asks what its menu's Delete asks.
 await import('./trip-delete-key.mjs');
+// Settings, System says whether the web server's PHP has OPcache on (#291).
+await import('./settings-opcache.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

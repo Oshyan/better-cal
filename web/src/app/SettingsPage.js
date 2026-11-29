@@ -133,9 +133,22 @@ function SystemSection() {
         : 'Email is not configured on this server (BETTERCAL_SMTP_HOST and BETTERCAL_SMTP_FROM). Failures still show here and in Activity.'}</p>
     <//>
     <${CronBlock} cron=${health && health.cron} worker=${health && health.worker} />
+    ${health && html`<${OpcacheBlock} on=${health.opcache === true} />`}
     <${PrivateFilesRow} />
     <${StartsRow} />
   </section>`;
+}
+
+// Whether the web server's PHP keeps compiled code between requests
+// (OPcache), as the health answer reads it in the process serving it
+// (Domain\HealthDiagnostics::opcache, docs/install.md).
+function OpcacheBlock({ on }) {
+  return html`<${Block} title="PHP code cache" aside=${html`<span class="bc-set-block-aside">${on ? 'on' : 'off'}</span>`}>
+    <p class="bc-set-block-text">${on
+      ? "OPcache is on for the web server's PHP, so each request runs compiled code rather than reading every file again."
+      : "OPcache is off for the web server's PHP, so each request reads and compiles every file again, which slows every page and every change."}</p>
+    ${!on && html`<p class="bc-set-block-note">Turn it on in your host's PHP settings (opcache.enable=1). It is on by default on most hosts and packages.</p>`}
+  <//>`;
 }
 
 // The worker's cron job (Infra\Setup::workerPhp, Domain\WorkerWatch): first

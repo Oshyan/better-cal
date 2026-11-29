@@ -43,15 +43,52 @@ final class Migrator
             static fn($f): bool => !isset($known[(string) $f])));
     }
 
+    /** The last migration the 1.0.0 release shipped: an install may update only from 1.0 or later. */
+    public const FLOOR_LAST = '051_plugin_token_authority.php';
+
+    /** What an install below the floor is told; nothing is applied. */
+    public const FLOOR_REFUSAL = 'This database was last updated by a Better-Cal version before 1.0, and this version updates only from 1.0 or later. Nothing was applied. Put the previous version back, update it to a release from 1.0 through 1.5.9 first, then update to this one.';
+
+    /**
+     * Why this code may not update this database, or null: the one rule
+     * every update path meets, since each ends in run() (update.php
+     * --finish, migrate.php and so deploy.sh, the database update page,
+     * install.php). The version an install came from is not known on every
+     * path (by hand or on the page the old files are already replaced), so
+     * it is read from what only the database still holds: its record of
+     * applied migrations. An install (a database holding an account) that
+     * lacks any migration the 1.0.0 release shipped is from before 1.0. A
+     * database with no account is a new install, or one whose first run
+     * stopped part way, and carries on.
+     */
+    public function floorRefusal(): ?string
+    {
+        $missing = array_filter($this->pending(), static fn(string $f): bool => strcmp(basename($f), self::FLOOR_LAST) <= 0);
+        if ($missing === []) {
+            return null;
+        }
+        try {
+            $accounts = (int) $this->db->scalar('SELECT COUNT(*) FROM users');
+        } catch (\Throwable) {
+            return null; // no users table: nothing has been installed yet
+        }
+        return $accounts > 0 ? self::FLOOR_REFUSAL : null;
+    }
+
     /**
      * Apply everything pending. $log gets one line per file. Throws on the
-     * first failure, naming the file; later files are left unapplied.
+     * first failure, naming the file; later files are left unapplied. A
+     * database below the 1.0 floor (floorRefusal) is refused before any.
      *
      * @param callable(string):void $log
      * @return int how many were applied
      */
     public function run(callable $log): int
     {
+        $refusal = $this->floorRefusal();
+        if ($refusal !== null) {
+            throw new \RuntimeException($refusal);
+        }
         $ran = 0;
         foreach ($this->pending() as $file) {
             $name = basename($file);

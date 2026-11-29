@@ -251,6 +251,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | Which series an id belongs to is read by the one inverse of the instance id | defect fixed; it adds to "An instance at Google is its series id, its form and its key, named by one function pair" above |   |
 | Sync and Storage | One answer to "can this entry be undone", for every place that offers an undo | choice, built | 2026-11-28 |
 | Sync and Storage | A day an undo does not bring back is named with what referred to it | defect fixed | 2027-01-06 |
+| Sync and Storage | An install from before 1.0 is refused where every update path migrates | choice, built |   |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |

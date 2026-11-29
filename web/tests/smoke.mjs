@@ -7379,6 +7379,8 @@ await import('./drag-source.mjs');
 await import('./focus-open.mjs');
 // A trip's question about its events, only when it holds some (#337).
 await import('./trip-members.mjs');
+// A repeating trip's deletes name their scope, as the server now requires.
+await import('./trip-delete-scope.mjs');
 // A page's back link and title stay in place as it scrolls (#338).
 await import('./page-top.mjs');
 // Shortcuts: drawn one way, named in tooltips from the table, and reaching their action from any focus (#340, #339, #341).

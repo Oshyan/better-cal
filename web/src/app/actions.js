@@ -1023,7 +1023,7 @@ export function openTripByEventId(eventId) {
 // survive on their own calendars.
 export async function deleteTripOnly(occ) {
   try {
-    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', {}, { remove: true });
+    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', occ.recurring ? { scope: 'all' } : {}, { remove: true });
     if (saved === CANCELLED) return;
     closeOn(occ.eventId);
     localSaved(removeOccurrencesOfEvent(occ.eventId));
@@ -1055,7 +1055,7 @@ export async function deleteTripAndMembers(occ, members) {
       deleted.push(m.title);
       localSaved(removeOccurrencesOfEvent(m.eventId));
     }
-    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', {}, { remove: true });
+    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', occ.recurring ? { scope: 'all' } : {}, { remove: true });
     if (saved === CANCELLED) { stopped(); return; }
     entries.push(...entriesOf(saved));
     closeOn(occ.eventId);

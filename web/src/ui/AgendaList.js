@@ -16,8 +16,9 @@
 import { html, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from '../../vendor/index.js';
 import {
   parseISO, fmtTime, dateOfDayKey, fmtDayLong, occDayKey, todayKey,
-  timeState, addDaysKey, fmtDateShort, dayKeyOf, epochDayOfKey,
+  timeState, addDaysKey, fmtDateShort, dayKeyOf, epochDayOfKey, startMs, endMs,
 } from '../lib/dates.js';
+import { sortByMatch } from '../lib/rank.js';
 import { EventChip, HiddenMark, bandColor } from './EventChip.js';
 import { isBand } from '../lib/bands.js';
 import { ContextStrip, DayLabel } from './ContextStrip.js';
@@ -142,6 +143,31 @@ function calColorOf(calendars, occ) {
   // faded into the dark theme's ground (#184).
   if (isBand(occ)) return ink(bandColor(occ, calendars[occ.calendarId]));
   return ink((calendars[occ.calendarId] && calendars[occ.calendarId].color) || '#888');
+}
+
+// The agenda's occurrences: those in the loaded stretch it reads (held,
+// {start, end} ms, or null while none is), without the ones ended before
+// `cutoff` unless past events are shown, in match order when sorted by
+// match. App asks for it on every render, and it renders for every day the
+// list's top moves; rebuilt there each time, it gave the list a new array
+// and the list rebuilt every day group, rail and wash under the scroll
+// (#293). So it is worked out again only when what it is made from changes,
+// and when it comes out with the same occurrences in the same order (the
+// minute tick moving the cutoff past nothing) the earlier array is kept.
+let agendaLast = null;
+export function agendaOccurrences(all, { held, cutoff, showPast, sort }) {
+  const hs = held ? held.start : null;
+  const he = held ? held.end : null;
+  const last = agendaLast;
+  if (last && last.all === all && last.hs === hs && last.he === he && last.showPast === showPast
+    && last.sort === sort && (showPast || last.cutoff === cutoff)) return last.out;
+  let out = held
+    ? all.filter((o) => endMs(o) > hs && startMs(o) < he && (showPast || endMs(o) >= cutoff))
+    : [];
+  if (sort === 'match') out = sortByMatch(out);
+  if (last && last.out.length === out.length && last.out.every((o, i) => o === out[i])) out = last.out;
+  agendaLast = { all, hs, he, cutoff, showPast, sort, out };
+  return out;
 }
 
 // props: sortMode 'time' (default: day-grouped) | 'match' (flat, caller-ordered
@@ -327,6 +353,11 @@ export function AgendaList({ occurrences, calendars, dimSet, nowMs, sortMode, sc
     },
   });
 
+  // What a scroll changes: the window drawn, the day reported up, the end
+  // asked for. Run at once where the list itself moves (a navigation, a new
+  // set of groups), and from a scroll event at most once a frame: a fling
+  // fires several scroll events a frame on some phones, and each one
+  // re-rendered the list (#293).
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -340,6 +371,15 @@ export function AgendaList({ occurrences, calendars, dimSet, nowMs, sortMode, sc
     // Within two screens of the end: ask for more (App loads the next stretch).
     if (onNearEndRef.current && el.scrollTop + el.clientHeight * 3 > el.scrollHeight) onNearEndRef.current();
   }, [noteTopPos]);
+  const frameRef = useRef(0);
+  const onScrollEvent = useCallback(() => {
+    // Where you are in time is noted with every event, not a frame later: a
+    // set of groups landing in between restores to it.
+    noteTopPos();
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => { frameRef.current = 0; onScroll(); });
+  }, [noteTopPos, onScroll]);
+  useEffect(() => () => { if (frameRef.current) cancelAnimationFrame(frameRef.current); }, []);
   const reportTopRef = useRef(() => {});
   const onNearEndRef = useRef(onNearEnd);
   onNearEndRef.current = onNearEnd;
@@ -405,6 +445,13 @@ export function AgendaList({ occurrences, calendars, dimSet, nowMs, sortMode, sc
   const buffer = 600;
   const visStart = win.top - buffer;
   const visEnd = win.top + win.height + buffer;
+  // A day's section (its heading, a month's band) is drawn two screens
+  // either side, wider than its rows: a fling faster than the rows' buffer
+  // still shows the days going by, and the stretch's other days, hundreds
+  // of them, are not drawn at all (#293). The spacer keeps the full height.
+  const headBuffer = Math.max(1200, 2 * win.height);
+  const headStart = win.top - headBuffer;
+  const headEnd = win.top + win.height + headBuffer;
 
   // The month at the top of the viewport: drives the sticky header (the only
   // place the YEAR appears in this view) and is reported upward so the
@@ -457,7 +504,7 @@ export function AgendaList({ occurrences, calendars, dimSet, nowMs, sortMode, sc
       : `No events ${f(gapFrom)} – ${f(lastEmpty)}`;
   })();
 
-  return html`<div class="bc-agenda" ref=${scrollRef} onScroll=${onScroll}>
+  return html`<div class="bc-agenda" ref=${scrollRef} onScroll=${onScrollEvent}>
     ${groups.length === 0 && html`<div class="bc-agenda-empty"><${EmptyState} text=${emptyLabel || 'No events in this range'} actions=${emptyActions || []} /></div>`}
     ${leadGap && html`<div class="bc-agenda-leadgap">${leadGap}</div>`}
     <div class="bc-agenda-spacer" style=${`height:${totalH}px`}>
@@ -494,6 +541,7 @@ export function AgendaList({ occurrences, calendars, dimSet, nowMs, sortMode, sc
         ><span class="bc-agenda-rail-line" style=${`background:${r.color}`}></span></div>`;
       })}
       ${groups.map((g) => {
+        if (g.top + g.height < headStart || g.top > headEnd) return null;
         const visible = g.top + g.height >= visStart && g.top <= visEnd;
         return html`<section
           key=${g.groupKey || g.dayKey}

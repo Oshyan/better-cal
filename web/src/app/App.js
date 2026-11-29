@@ -17,7 +17,6 @@ import {
 import { groupOccurrences, itemMatchesFilter } from '../ui/grouping.js';
 import { collapseDuplicates } from '../ui/duplicates.js';
 import { hidesCancelled } from '../ui/daysteps.js';
-import { sortByMatch } from '../lib/rank.js';
 import { installKeyboard } from './keyboard.js';
 import { installPasteAnywhere } from './pasteanywhere.js';
 import {
@@ -29,7 +28,7 @@ import { bandDays } from '../lib/bands.js';
 import { layerHidden } from '../lib/pluginlayers.js';
 import { MonthGrid } from '../ui/MonthGrid.js';
 import { TimeGrid } from '../ui/TimeGrid.js';
-import { AgendaList } from '../ui/AgendaList.js';
+import { AgendaList, agendaOccurrences } from '../ui/AgendaList.js';
 import { dayRangeDraft } from '../lib/quickcreate.js';
 import { DayExpand } from '../ui/DayExpand.js';
 import { RescheduleBanner, RescheduleStrip, RescheduleOverlay } from '../ui/RescheduleMode.js';
@@ -1068,13 +1067,12 @@ export function App() {
     // than listing the one you left.
     const held = (s.agendaTop && heldStretch(dateOfDayKey(s.agendaTop).getTime()))
       || heldStretch(dateOfDayKey(s.anchor).getTime());
-    const inHeld = (o) => held && parseISO(o.end).getTime() > held.start && parseISO(o.start).getTime() < held.end;
-    // People's away times and plugin bands too, as every other view has them (#183).
-    let agendaOccs = (s.agendaShowPast
-      ? occurrencesWithAvail
-      : occurrencesWithAvail.filter((o) => parseISO(o.end).getTime() >= agendaCutoff)).filter(inHeld);
+    // People's away times and plugin bands too, as every other view has them
+    // (#183). The same array while nothing it is made from changes (#293).
+    const agendaOccs = agendaOccurrences(occurrencesWithAvail, {
+      held, cutoff: agendaCutoff, showPast: s.agendaShowPast, sort: s.agendaSort,
+    });
     const agendaMore = !!(held && agendaMoreRef.current && agendaMoreRef.current.to > held.end);
-    if (s.agendaSort === 'match') agendaOccs = sortByMatch(agendaOccs);
     view = html`<div class="bc-agenda-wrap">
       <div class="bc-agenda-toggle">
         <label class="bc-check">

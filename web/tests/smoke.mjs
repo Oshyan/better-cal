@@ -7380,6 +7380,8 @@ await import('./drag-source.mjs');
 await import('./occ-times.mjs');
 // Day view's all-day lane in one pass over the occurrence list (#293).
 await import('./dayview-allday.mjs');
+// The agenda draws only the days near the screen, once a frame (#293).
+await import('./agenda-scroll.mjs');
 // A new version reloads the page when nothing would be lost (#323): it swaps the page's globals, so it runs last.
 await import('./reload-rule.mjs');
 

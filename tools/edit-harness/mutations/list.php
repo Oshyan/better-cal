@@ -1198,15 +1198,17 @@ return [
             // refusal of a time in parts fails (the second outside read's two cases among them, "body in parts (an end
             // alone)" and "(a start alone)" over an all-day event Google made timed west of UTC, polled), and with them
             // the base's zone: an `over` with no zone is read over the polled row's zone again, so the question's `was`
-            // names the row's zone, and Maybe over that same event keeps nothing (the R1 base, its dates moved a day).
+            // names the row's zone. Until 1.5.10 Maybe over that same event also kept nothing (the R1 base, its dates moved a
+            // day): the base, the over's all-day kind on the row's zone, was read by columnPatch's old all-day form (local
+            // midnights in a zone), which went as dead in 1.5.10 (commit 2c55305c). With it gone that base is read as its
+            // own dates, so under this patch Maybe keeps Google's time and names it, as it should: run at the commit before,
+            // the mutation failed that assertion too; at 2c55305c, with nothing else changed, it does not. It is no longer
+            // named here.
             [
                 'id' => 'choice-time-in-parts', 'file' => 'server/src/Domain/Events.php', 'dbtest' => $conflictBaseSlices,
                 'what' => 'a time in parts (in the body or in `over`) is not refused but read over the base, filling its missing parts',
                 'patch' => [["if (array_intersect_key(\$in, array_flip([...self::TIME_KEYS, 'typed'])) === []) {", "if (true) {"]],
-                'checks' => array_merge($refusals($parts), [
-                    "over whole, Maybe, shown all-day, Google timed west of UTC, polled: 200, Google's time kept and named, Google tentative, Google and the row hold Google's time",
-                    'was, now and yours keys; now in the zone Google set',
-                ]),
+                'checks' => array_merge($refusals($parts), ['was, now and yours keys; now in the zone Google set']),
             ],
             // The one check of the resolved time removed: a moment reached by the body, by `over`, by a typed start with
             // no typed end (the third outside read's R2) or by a delete over a moment goes to Google.

@@ -33,7 +33,8 @@ globalThis.fetch = async (url, init = {}) => {
   const u = new URL(String(url), 'http://app.test');
   const method = (init.method || 'GET').toUpperCase();
   if (method === 'DELETE') {
-    sent.push([u.pathname.replace(/^.*?(\/events\/)/, '$1'), init.body ? JSON.parse(init.body).scope : undefined]);
+    const b = init.body ? JSON.parse(init.body) : {};
+    sent.push([u.pathname.replace(/^.*?(\/events\/)/, '$1'), b.scope, ...(b.instanceStart ? [b.instanceStart] : [])]);
     return json({ id: 40, undo: [] });
   }
   return json({});
@@ -56,6 +57,24 @@ for (const [name, recurring, scope] of [
   await settle();
   eq(`${name}: Delete trip and its events sends each event's delete, then the trip's, each with its scope`, sent,
     [['/events/41', undefined], ['/events/42', 'all'], ['/events/40', scope]]);
+}
+
+// An edited day of a repeating trip, or of a repeating event in a trip, has a
+// row of its own: its delete is that day only, never the whole series.
+{
+  const day = { ...trip(true), instanceId: '50@1', eventId: 50, seriesId: 40 };
+  set({ calendars: [cal], occ: new Map([[day.instanceId, day]]) });
+  sent = [];
+  await deleteTripOnly(day);
+  await settle();
+  eq('an edited day of a repeating trip: Remove trip only removes that day, not the series', sent, [['/events/50', 'this', day.start]]);
+
+  const editedMember = { ...member(43, true), seriesId: 42 };
+  set({ calendars: [cal], occ: new Map([[day.instanceId, day]]) });
+  sent = [];
+  await deleteTripAndMembers(day, [editedMember]);
+  await settle();
+  eq('an edited day among a trip\'s events: its delete is that day only', sent, [['/events/43', 'this', editedMember.start], ['/events/50', 'this', day.start]]);
 }
 
 globalThis.fetch = realFetch;

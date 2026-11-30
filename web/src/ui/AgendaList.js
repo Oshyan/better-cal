@@ -16,7 +16,7 @@
 import { html, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from '../../vendor/index.js';
 import {
   parseISO, fmtTime, dateOfDayKey, fmtDayLong, occDayKey, todayKey,
-  timeState, addDaysKey, fmtDateShort, dayKeyOf, epochDayOfKey, startMs, endMs,
+  timeState, addDaysKey, fmtDateShort, dayKeyOf, epochDayOfKey, startMs, endMs, deviceZone,
 } from '../lib/dates.js';
 import { sortByMatch } from '../lib/rank.js';
 import { EventChip, HiddenMark, bandColor } from './EventChip.js';
@@ -154,11 +154,15 @@ function calColorOf(calendars, occ) {
 // (#293). So it is worked out again only when what it is made from changes,
 // and when it comes out with the same occurrences in the same order (the
 // minute tick moving the cutoff past nothing) the earlier array is kept.
+// The device's zone is one of the things it is made from: which day an
+// event falls under is read in it, so in another zone the list is a new
+// array and everything grouped by day is built again.
 let agendaLast = null;
 export function agendaOccurrences(all, { held, cutoff, showPast, sort }) {
   const hs = held ? held.start : null;
   const he = held ? held.end : null;
-  const last = agendaLast;
+  const zone = deviceZone();
+  const last = agendaLast && agendaLast.zone === zone ? agendaLast : null;
   if (last && last.all === all && last.hs === hs && last.he === he && last.showPast === showPast
     && last.sort === sort && (showPast || last.cutoff === cutoff)) return last.out;
   let out = held
@@ -166,7 +170,7 @@ export function agendaOccurrences(all, { held, cutoff, showPast, sort }) {
     : [];
   if (sort === 'match') out = sortByMatch(out);
   if (last && last.out.length === out.length && last.out.every((o, i) => o === out[i])) out = last.out;
-  agendaLast = { all, hs, he, cutoff, showPast, sort, out };
+  agendaLast = { all, hs, he, cutoff, showPast, sort, zone, out };
   return out;
 }
 

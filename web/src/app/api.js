@@ -491,6 +491,7 @@ async function fetchRange(s, e) {
   entry.done = new Promise((r) => { entry.settle = r; });
   inFlight.push(entry);
   let ok = false;
+  let saved = false;
   try {
     let a = s;
     for (let n = 1; ; n++) {
@@ -511,23 +512,26 @@ async function fetchRange(s, e) {
       const events = data.events || [];
       // From the service worker's cache (#297): older than anything held,
       // so it only fills what nothing holds, and the stretch is still owed.
-      if (fromCache(data)) {
-        fillWindow(iso(a), iso(e), events);
-        throw new ApiError(CACHED, 'Showing saved data; the server did not answer in time', 0);
-      }
+      // It is read like any answer otherwise: a series it cut short is
+      // followed up, and the load goes on to what else is missing.
+      const cached = fromCache(data);
+      const hold = (from, to, list) => (cached ? fillWindow(iso(from), iso(to), list) : mergeWindow(iso(from), iso(to), list, gen, etagOf(data)));
+      saved = saved || cached;
       const capped = Array.isArray(data.capped) ? data.capped : [];
       const cut = capped.length && n < CAPPED_REQUESTS ? completeUntil(events, capped) : null;
       if (cut !== null && cut > a) {
         // What the next request brings again isn't held from this one.
-        mergeWindow(iso(a), iso(cut), events.filter((o) => ms(o.start) < cut || ms(o.end) <= cut), gen, etagOf(data));
+        hold(a, cut, events.filter((o) => ms(o.start) < cut || ms(o.end) <= cut));
         a = cut;
         continue;
       }
       if (capped.length) noteCapped(capped, events);
-      mergeWindow(iso(a), iso(e), events, gen, etagOf(data));
+      hold(a, e, events);
       break;
     }
-    ok = true;
+    // A stretch any part of which came from the cache is not here yet: a
+    // load waiting on it looks again and asks for it itself.
+    ok = !saved;
   } finally {
     inFlight.splice(inFlight.indexOf(entry), 1);
     entry.settle(ok);
@@ -535,6 +539,7 @@ async function fetchRange(s, e) {
   // Whatever asked for it (a trip's stretch, a day, an older view), it may
   // have been what the view's note waited on.
   settleView();
+  return saved;
 }
 
 // Gaps widened to whole local months, less what's held or on its way,
@@ -574,10 +579,12 @@ const haveNow = () => {
 async function fetchStretch(g, parts) {
   const widened = !(parts.length === 1 && parts[0].start === g.start && parts[0].end === g.end);
   try {
-    await fetchRange(g.start, g.end);
+    return await fetchRange(g.start, g.end);
   } catch (err) {
     if (!err || err.code !== 'event_window_too_large' || !widened) throw err;
-    for (const p of parts) await fetchRange(p.start, p.end);
+    let saved = false;
+    for (const p of parts) saved = (await fetchRange(p.start, p.end)) || saved;
+    return saved;
   }
 }
 
@@ -595,24 +602,33 @@ async function fetchStretch(g, parts) {
  * pass and each request, and false ends it (the view moved on).
  */
 async function ensure(s, e, { onGaps = null, afterGap = null, wanted = null } = {}) {
+  // Stretches the service worker answered from its cache during this load
+  // (#297): shown, never fresh, and not asked for again by this load, which
+  // goes on to everything else that is missing and then says the window is
+  // still owed, so the retry asks for them.
+  const saved = [];
+  const owed = () => new ApiError(CACHED, 'Showing saved data; the server did not answer in time', 0);
   for (;;) {
     if (wanted && !wanted()) return;
     const gen = dataGeneration();
     const coming = inFlight.filter((r) => r.gen === gen && r.start < e && r.end > s);
-    const have = [...freshRanges(), ...coming];
+    const have = [...freshRanges(), ...coming, ...saved];
     const narrow = missingRanges(s, e, have);
-    if (narrow.length === 0 && coming.length === 0) return;
+    if (narrow.length === 0 && coming.length === 0) {
+      if (saved.length) throw owed();
+      return;
+    }
     const gaps = monthGaps(narrow, have);
     if (onGaps && gaps.length) { onGaps(gaps); onGaps = null; }
     for (const gap of gaps) {
       if (wanted && !wanted()) return;
-      const left = missingRanges(gap.start, gap.end, haveNow());
+      const left = missingRanges(gap.start, gap.end, [...haveNow(), ...saved]);
       if (left.length === 0) continue; // asked for meanwhile: the next pass waits on it
       const pieces = left.length === 1 && left[0].start === gap.start && left[0].end === gap.end ? [gap] : left;
       for (const piece of pieces) {
         const parts = narrow.filter((n) => n.start < piece.end && n.end > piece.start)
           .map((n) => ({ start: Math.max(n.start, piece.start), end: Math.min(n.end, piece.end) }));
-        await fetchStretch(piece, parts.length ? parts : [piece]);
+        if (await fetchStretch(piece, parts.length ? parts : [piece])) saved.push({ start: piece.start, end: piece.end });
       }
       if (afterGap) afterGap();
     }

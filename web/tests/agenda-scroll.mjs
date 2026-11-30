@@ -128,6 +128,22 @@ ok(a2 !== a1 && a2[0].instanceId === 'e7', 'the cutoff passes an event: a new li
 const a3 = agendaOccurrences(occs, { held: null, cutoff: cut, showPast: false, sort: 'time' });
 eq(a3, [], 'no stretch held yet: nothing listed');
 
+// The device changes zone with the list open (a trip): the same events fall
+// under other days, so the list is a new array and its day groups are rebuilt.
+{
+  const turn = () => new Promise((r) => setImmediate(r));
+  const zoneWas = process.env.TZ;
+  const b1 = agendaOccurrences(occs, { held, cutoff: cut, showPast: true, sort: 'time' });
+  ok(agendaOccurrences(occs, { held, cutoff: cut, showPast: true, sort: 'time' }) === b1, 'same zone: the same array');
+  process.env.TZ = (zoneWas || Intl.DateTimeFormat().resolvedOptions().timeZone) === 'Asia/Tokyo' ? 'America/Chicago' : 'Asia/Tokyo';
+  await turn();
+  const b2 = agendaOccurrences(occs, { held, cutoff: cut, showPast: true, sort: 'time' });
+  ok(b2 !== b1, 'another zone: a new array, so the day groups are built again');
+  eq(b2.map((o) => o.instanceId), b1.map((o) => o.instanceId), 'with the same events in it');
+  if (zoneWas === undefined) delete process.env.TZ; else process.env.TZ = zoneWas;
+  await turn();
+}
+
 globalThis.requestAnimationFrame = fakeRaf;
 options.requestAnimationFrame = savedRaf;
 options.debounceRendering = savedDebounce;

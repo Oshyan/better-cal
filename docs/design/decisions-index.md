@@ -49,7 +49,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Edits to a Series | An inherited time on a day of its own is the series' clock on that date | choice, built for 1.5.5 | 2026-11-08 |
 | Edits to a Series | A choice the Google side refuses moves the selection, never the whole change | choice, built for 1.5.5 | 2026-11-08 |
 | Edits to a Series | The day acted on's outcome is any row's | choice (the 2026-11-04 rule applied to one more row) | 2026-11-08 |
-| Edits to a Series | A delete of a repeating event sent with no scope is refused, as an edit is | owner's choice, built | 2026-11-28 |
+| Edits to a Series | A delete of a repeating event sent with no scope is refused, as an edit is | owner's choice, built | 2026-11-29 |
 | What the Panel Says | A date is said once | choice | 2026-11-04 |
 | What the Panel Says | An all-day setting of its own | choice | 2026-11-04 |
 | What the Panel Says | A zone the device can't read | choice, with a planned safeguard | 2026-11-04 |
@@ -242,7 +242,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | The CalDAV change journal drops the rows a newer row of their object supersedes | owner's choice of 2026-11-28 (only the sync log; no event is touched), built | 2026-11-28 |
 | Sync and Storage | The window leaves out a series its UNTIL ended before the window, read from the rule's own text | choice, built; no stored change |   |
 | Sync and Storage | Fetched record fields out of date are kept and marked stale, for one event as for all | choice (1.5.10) |   |
-| Sync and Storage | A window answered from the worker's cache only fills, and the session re-read after it is not a first load | owner's decision to fix both effects (1.5.10) |   |
+| Sync and Storage | A window answered from the worker's cache only fills, and the session re-read after it is not a first load | owner's decision to fix both effects (1.5.10) | 2026-11-29 |
 | Sync and Storage | The client's fallbacks for servers and tabs older than 1.0 are gone | choice under the rule that the oldest version an install may update from is 1.0 (1.5.10) |   |
 | Sync and Storage | `GET /config` no longer carries `seriesPlans` | choice, the owner's |   |
 | Sync and Storage | Five writes are outside the pending gate, on purpose | choice, no code change | 2026-11-28 |
@@ -283,7 +283,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Moving Through the Calendar | Undoing a plugin run says what it left | choice (#250, item 13) |   |
 | Moving Through the Calendar | An occurrence's instants and day span are worked out once per object and zone (#293) | choice (1.5.10) | 2026-11-28 |
 | Moving Through the Calendar | Day view's all-day lane is sorted into days from the window pass, not by walking the cache per day (#293) | choice (1.5.10) | 2026-11-28 |
-| Moving Through the Calendar | The agenda draws the days near the screen, keeps its list while nothing changes, and works once a frame (#293) | choice (1.5.10) | 2026-11-28 |
+| Moving Through the Calendar | The agenda draws the days near the screen, keeps its list while nothing changes, and works once a frame (#293) | choice (1.5.10) | 2026-11-29 |
 | Moving Through the Calendar | On a phone, a surface a person comes back to keeps its history entry under the one opened over it | choice (1.5.10) |   |
 | Search | The limit keeps the first of the exact order | choice | 2026-11-08 |
 | Search | All is Upcoming followed by Past | choice | 2026-11-15 |

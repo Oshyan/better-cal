@@ -1019,11 +1019,18 @@ export function openTripByEventId(eventId) {
   return false;
 }
 
+// What a trip's delete sends for one row: the row the occurrence is, whole.
+// A repeating event's own row goes with every occurrence (scope all); an
+// edited day has a row of its own (seriesId), and its delete is that day
+// only, never the series it belongs to; an event that does not repeat names
+// no scope.
+export const wholeRowDelete = (o) => (!o.recurring ? {} : o.seriesId != null ? { scope: 'this', instanceStart: o.start } : { scope: 'all' });
+
 // "Remove trip only": deleting a trip detaches its members server-side; they
 // survive on their own calendars.
 export async function deleteTripOnly(occ) {
   try {
-    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', occ.recurring ? { scope: 'all' } : {}, { remove: true });
+    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', wholeRowDelete(occ), { remove: true });
     if (saved === CANCELLED) return;
     closeOn(occ.eventId);
     localSaved(removeOccurrencesOfEvent(occ.eventId));
@@ -1049,13 +1056,13 @@ export async function deleteTripAndMembers(occ, members) {
       if (deleted.length) toast(stoppedWords(deleted), { title: itemName(occ), undo: entries });
     };
     for (const m of members) {
-      const saved = await sendEventChange(m, '/events/' + m.eventId, 'DELETE', m.recurring ? { scope: 'all' } : {}, { remove: true });
+      const saved = await sendEventChange(m, '/events/' + m.eventId, 'DELETE', wholeRowDelete(m), { remove: true });
       if (saved === CANCELLED) { stopped(); return; }
       entries.push(...entriesOf(saved));
       deleted.push(m.title);
       localSaved(removeOccurrencesOfEvent(m.eventId));
     }
-    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', occ.recurring ? { scope: 'all' } : {}, { remove: true });
+    const saved = await sendEventChange(occ, '/events/' + occ.eventId, 'DELETE', wholeRowDelete(occ), { remove: true });
     if (saved === CANCELLED) { stopped(); return; }
     entries.push(...entriesOf(saved));
     closeOn(occ.eventId);

@@ -43,6 +43,8 @@ const onlyCached = ev(802, '2027-05-15', 'Sample talk'); // in May: nothing here
 const inRange = (o, u) => Date.parse(o.start) < Date.parse(u.searchParams.get('end')) && Date.parse(o.end) > Date.parse(u.searchParams.get('start'));
 
 let server = [before]; // the server's events; the cache keeps [before, onlyCached]
+let cacheList = null; // what the cache holds, when not the two above
+let dense = null; // a cached answer that cut a series short: { first, rest, from }
 let slow = false; // the network slower than the worker's wait: the cache answers
 let me = null;
 globalThis.fetch = async (url, opts = {}) => {
@@ -50,7 +52,8 @@ globalThis.fetch = async (url, opts = {}) => {
   const p = u.pathname.replace('/api/v1', '');
   const method = opts.method || 'GET';
   if (p === '/events' && method === 'GET') {
-    if (slow) return json({ events: [before, onlyCached].filter((o) => inRange(o, u)) }, true);
+    if (slow && dense) return json(Date.parse(u.searchParams.get('start')) === dense.from ? { events: dense.first, capped: [900] } : { events: dense.rest.filter((o) => inRange(o, u)) }, true);
+    if (slow) return json({ events: (cacheList || [before, onlyCached]).filter((o) => inRange(o, u)) }, true);
     return json({ events: server.filter((o) => inRange(o, u)) });
   }
   if (p === '/changes/cursor') return json({ cursor: 'c2' });
@@ -98,6 +101,29 @@ await api('/events/801', { method: 'PATCH', body: { title: after.title } });
 ok(state.offlineReadOnly === false && state.csrf === 'LIVE-CSRF', 're-read: the live session is back');
 ok(state.view === 'week', 're-read: the view stays where it was, not the saved default');
 ok(state.settings.weekStart === 1, 're-read: the settings are adopted');
+
+// A month loaded live with saved months either side of it: the cache fills
+// both, not only the first one asked for, and the window is still owed.
+state.occ.clear();
+state.loadedRanges = [];
+set({ offlineReadOnly: false, windowStatus: null });
+slow = false;
+server = [ev(811, '2027-04-11', 'Sample April')];
+ok(await loadWindow(month(4), month(5)), 'either side: April loads live');
+slow = true;
+cacheList = [ev(810, '2027-03-10', 'Sample March'), ev(812, '2027-05-15', 'Sample May')];
+ok((await loadWindow(month(3), month(6))) === false, 'either side: the window is still owed');
+ok(state.occ.has('810'), 'either side: the saved month before is shown');
+ok(state.occ.has('812'), 'either side: the saved month after is shown too');
+ok(state.occ.has('811'), 'either side: the live month stays');
+
+// A saved answer that cut a series short is followed up like a live one.
+const rep = (n, day) => ({ ...ev(900, day, 'Sample daily'), instanceId: '900@' + n, recurring: true });
+dense = { from: Date.parse(month(7)), first: [rep(1, '2027-07-05'), rep(2, '2027-07-06'), rep(3, '2027-07-07')], rest: [rep(3, '2027-07-07'), rep(4, '2027-07-08'), rep(5, '2027-07-09')] };
+ok((await loadWindow(month(7), month(8))) === false, 'cut short: the window is still owed');
+ok([1, 2, 3, 4, 5].every((n) => state.occ.has('900@' + n)), 'cut short: the rest of the saved series is read too');
+dense = null;
+cacheList = null;
 
 globalThis.fetch = realFetch;
 state.occ.clear();

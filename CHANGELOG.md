@@ -6,8 +6,41 @@ Security fixes are tracked privately as GitHub security advisories until they sh
 
 ## Unreleased
 
+Structure and speed: less code, fewer statements per request, and a list of rough edges smoothed. Beyond what is listed here, nothing you see changes.
+
+**Speed**
+- **CalDAV reports read events in batches.** On a large test calendar a week's report went from 165 to 125 ms and a year's from 278 to 185 ms.
+- **Repeating events that ended on a date before the days shown are skipped** when reading them. A month went from 178 to 162 ms on the same test calendar.
+- **The agenda scrolls more smoothly on a phone:** about a third as many slow frames in the same recorded scroll. Only the days near the screen are drawn.
+- **A start or reload asks for its events sooner,** beside the other start-up requests.
+- Finished background jobs are kept a day (failed ones a week), a feed that fails is retried soon only after a timeout or a server error, and the CalDAV sync log drops rows a newer one replaces.
+- Settings, System says whether PHP's code cache (OPcache) is on.
+
+**Repeating events**
+- **A drag or a resize asks once, in one panel:** This event, This and following or All events as a switch, with what the change does written out and a button named for the choice. Long lists of days changed earlier are folded.
+
+**Phone**
+- **Back after leaving the editor closes the event, not the app** ([#331](https://github.com/Oshyan/better-cal/issues/331)), for an event opened from the calendar, from search or from its trip.
+- A page's back link and title stay in place as it scrolls.
+
+**Offline and slow connections**
+- **A slow load no longer puts an older copy back** over a change you just made. Saved data fills only days that have nothing yet, and is asked for again.
+
+**Keyboard**
+- **Shortcuts work wherever the focus is** (after clicking a calendar's checkbox, with Caps Lock on), except while typing.
+- The shortcuts list shows "/" between keys that each work and "+" between keys held together. Tooltips name each control's key.
+- Delete or Backspace on an open trip asks what its menu's Delete asks.
+
+**Smaller things**
+- A trip with no events moves when dropped and deletes without a question.
+- A panel that opens for typing has the cursor in its first field, every time it opens.
+- A Review item's title has its own line, and hovering shows all of it.
+- With no MapTiler key, maps use OpenStreetMap's tiles, so a new install shows a map at once.
+- Undoing a plugin's run says what it undid and what it left.
+
 **Month view**
 - **Weeks are easier to tell apart.** The line above each week is heavier than the lines between days. A month's start and a holiday color that same line.
+- Today is the filled date and the tint, with no outline.
 
 **The same event on two calendars**
 - **Your default calendar's copy is the one shown.** After it, a new setting decides: Settings, "When the same event is on two calendars, show the one on", My calendars here (the default) or Google Calendar.
@@ -17,11 +50,14 @@ Security fixes are tracked privately as GitHub security advisories until they sh
 - **An event's "Also on" line says "Open that copy" and "Not the same"** in words, in place of a clickable calendar name and a bare X.
 
 **What an upgrade changes or loses**
-- Nothing is lost. One migration adds two columns to the pairs of duplicates; nothing is rewritten.
+- Nothing is lost. Two migrations: two columns on the pairs of duplicates, and two indexes on background jobs. Nothing is rewritten.
+- **An install older than 1.0 is refused.** Update it to a release from 1.0 through 1.5.9 first.
 - Pairs linked before the update carry no record of the times they were linked at, so one whose copies are now apart is asked about once in Review.
 - With the update, the copy on your default calendar, then on your own calendars, shows in place of Google's; Settings switches it back.
+- A plain Undo of a change more than seven days old is refused, as its button already said.
+- A sidebar width last set before 1.4.3 goes back to the default until you drag it again.
 
-For API users ([docs/api-contract.md](docs/api-contract.md)): `dupOrder` on linked occurrences; `dupes` lists only copies that still meet in time; `duplicateShows` in settings; a Review `duplicate` item's `detail.moved`; `POST /duplicates/:pairId` is undoable.
+For API users ([docs/api-contract.md](docs/api-contract.md)): a date or time that does not exist (30 February, hour 24), or one not in plain ISO form, is answered 400 on events and on a person's times; `DELETE /events/:id` on a repeating event must name its `scope`; `GET /config` no longer has `seriesPlans`; `GET /system/health` has `opcache`; a Review notice is dismissed at `POST /review/notices/:id/dismiss` only; `dupOrder` on linked occurrences; `dupes` lists only copies that still meet in time; `duplicateShows` in settings; a Review `duplicate` item's `detail.moved`; `POST /duplicates/:pairId` is undoable.
 
 ## 1.5.9 (2026-11-16)
 

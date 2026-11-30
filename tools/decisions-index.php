@@ -162,14 +162,17 @@ function decisionsTrackedFiles(string $root): array
     // tests, made by git archive) holds the tracked files and the installed
     // PHP libraries only, so there the tracked files are every file outside
     // server/vendor.
-    if (file_exists($root . '/.git')) {
-        $paths = array_filter(explode("\0", (string) shell_exec('git -C ' . escapeshellarg($root) . ' ls-files -z')));
-    } else {
-        $paths = [];
+    // The same where git is there and will not answer: CI's container runs
+    // as another account than the one that owns the checkout, and git
+    // refuses to list for it.
+    $paths = file_exists($root . '/.git')
+        ? array_filter(explode("\0", (string) shell_exec('git -C ' . escapeshellarg($root) . ' ls-files -z 2>/dev/null')))
+        : [];
+    if ($paths === []) {
         $walk = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
         foreach ($walk as $file) {
             $path = substr($file->getPathname(), strlen($root) + 1);
-            if ($file->isFile() && !str_starts_with($path, 'server/vendor/')) {
+            if ($file->isFile() && !str_starts_with($path, 'server/vendor/') && !str_starts_with($path, '.git/')) {
                 $paths[] = $path;
             }
         }

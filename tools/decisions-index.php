@@ -158,9 +158,24 @@ function decisionsCitations(string $register, array $files): array
 /** @return array<string, string> every tracked text file but the register and its index */
 function decisionsTrackedFiles(string $root): array
 {
-    $list = (string) shell_exec('git -C ' . escapeshellarg($root) . ' ls-files -z');
+    // A checkout asks git. A tree with no history (the snapshot a deploy
+    // tests, made by git archive) holds the tracked files and the installed
+    // PHP libraries only, so there the tracked files are every file outside
+    // server/vendor.
+    if (file_exists($root . '/.git')) {
+        $paths = array_filter(explode("\0", (string) shell_exec('git -C ' . escapeshellarg($root) . ' ls-files -z')));
+    } else {
+        $paths = [];
+        $walk = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+        foreach ($walk as $file) {
+            $path = substr($file->getPathname(), strlen($root) + 1);
+            if ($file->isFile() && !str_starts_with($path, 'server/vendor/')) {
+                $paths[] = $path;
+            }
+        }
+    }
     $files = [];
-    foreach (array_filter(explode("\0", $list)) as $path) {
+    foreach ($paths as $path) {
         if ($path === DECISIONS_REGISTER || $path === DECISIONS_INDEX || !is_file($root . '/' . $path)) {
             continue;
         }

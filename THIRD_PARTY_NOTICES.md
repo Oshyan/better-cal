@@ -8,10 +8,10 @@ These front-end libraries are copied into `web/vendor/`, pinned and checksummed 
 
 | Library | Version | License | Files |
 |---|---|---|---|
-| [Preact](https://github.com/preactjs/preact) | 11.0.2 | [MIT](web/vendor/LICENSE-preact.txt) | `preact.module.js`, `hooks.module.js` |
+| [Preact](https://github.com/preactjs/preact) | 11.2.0 | [MIT](web/vendor/LICENSE-preact.txt) | `preact.module.js`, `hooks.module.js` |
 | [htm](https://github.com/developit/htm) | 3.1.1 | [Apache-2.0](web/vendor/LICENSE-htm.txt) | `htm.module.js` |
-| [Squire](https://github.com/fastmail/Squire) | 2.4.10 | [MIT](web/vendor/LICENSE-squire.txt) | `squire/squire-raw.js` |
-| [DOMPurify](https://github.com/cure53/DOMPurify) | 3.4.17 | [Apache-2.0 or MPL-2.0](web/vendor/LICENSE-dompurify.txt) (used under Apache-2.0) | `squire/purify.min.js` |
+| [Squire](https://github.com/fastmail/Squire) | 2.4.11 | [MIT](web/vendor/LICENSE-squire.txt) | `squire/squire-raw.js` |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | 3.5.0 | [Apache-2.0 or MPL-2.0](web/vendor/LICENSE-dompurify.txt) (used under Apache-2.0) | `squire/purify.min.js` |
 | [Leaflet](https://github.com/Leaflet/Leaflet) | 1.9.4 | [BSD-2-Clause](web/vendor/LICENSE-leaflet.txt) | `leaflet/` |
 
 The Apache-2.0 licensed files (htm, DOMPurify) are redistributed unmodified, with their license text beside them. Only Preact's two files are changed: the source-map comment is removed, and `hooks.module.js` imports Preact by its local path.

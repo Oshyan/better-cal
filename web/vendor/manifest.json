@@ -3,21 +3,21 @@
   "files": {
     "preact.module.js": {
       "package": "preact",
-      "version": "11.0.2",
+      "version": "11.2.0",
       "license": "MIT",
       "path": "dist/preact.mjs",
       "transform": "strip-sourcemap",
-      "upstreamSha256": "4d2617f3f082550223d37f781114b5f723362fc4a337459715a7083664dc10c1",
-      "sha256": "3bfb01ccb2130f85c688ac2751ff059eda1019dd86cd6f05b06fa15a72a37d54"
+      "upstreamSha256": "bdcbd9abdf2c77c5c45326eab42191e949222d479d0d5f69467387a77040cb55",
+      "sha256": "225d7a773766e6fb2cfcc45274fe41d2059f5782f3f2c4569aa5132a2d3a2902"
     },
     "hooks.module.js": {
       "package": "preact",
-      "version": "11.0.2",
+      "version": "11.2.0",
       "license": "MIT",
       "path": "hooks/dist/hooks.mjs",
       "transform": "strip-sourcemap+preact-import",
-      "upstreamSha256": "6cb79fe9959ad185b8b86134aff47c12fd20216b24837597b19be59a133d9947",
-      "sha256": "05c7f3fb9e18d49981672106420d5ca014a4023efee0439cabaebf0a6988e93b"
+      "upstreamSha256": "e862ab2973aa6455eaa0f77c5d832d2157d6be59a17c8ba546550a575b58c6b4",
+      "sha256": "8525ec58dbc9b1957f7ca19058a99cf261cd12f27b24c6132749e9444936166c"
     },
     "htm.module.js": {
       "package": "htm",
@@ -29,19 +29,19 @@
     },
     "squire/squire-raw.js": {
       "package": "squire-rte",
-      "version": "2.4.10",
+      "version": "2.4.11",
       "license": "MIT",
       "path": "dist/squire-raw.js",
-      "upstreamSha256": "e2e9afc30b7e9d2bb01cbd7109e58c21c3fe4b67556b3e12c308a392768ad8a2",
-      "sha256": "e2e9afc30b7e9d2bb01cbd7109e58c21c3fe4b67556b3e12c308a392768ad8a2"
+      "upstreamSha256": "68dc1a8dea1b07cdb7cbc725b53c7ff5236f255539b29bde68a304cd02a727e4",
+      "sha256": "68dc1a8dea1b07cdb7cbc725b53c7ff5236f255539b29bde68a304cd02a727e4"
     },
     "squire/purify.min.js": {
       "package": "dompurify",
-      "version": "3.4.17",
+      "version": "3.5.0",
       "license": "(MPL-2.0 OR Apache-2.0)",
       "path": "dist/purify.min.js",
-      "upstreamSha256": "cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31",
-      "sha256": "cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31"
+      "upstreamSha256": "f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67",
+      "sha256": "f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67"
     },
     "leaflet/leaflet.js": {
       "package": "leaflet",
@@ -85,7 +85,7 @@
     },
     "LICENSE-preact.txt": {
       "package": "preact",
-      "version": "11.0.2",
+      "version": "11.2.0",
       "license": "MIT",
       "path": "LICENSE",
       "upstreamSha256": "1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4",
@@ -101,7 +101,7 @@
     },
     "LICENSE-squire.txt": {
       "package": "squire-rte",
-      "version": "2.4.10",
+      "version": "2.4.11",
       "license": "MIT",
       "path": "LICENSE",
       "upstreamSha256": "dfc8ece415ad5f0d71c5d40165465854e087ac3f4e150fa25bd169b4b48cad69",
@@ -109,7 +109,7 @@
     },
     "LICENSE-dompurify.txt": {
       "package": "dompurify",
-      "version": "3.4.17",
+      "version": "3.5.0",
       "license": "(MPL-2.0 OR Apache-2.0)",
       "path": "LICENSE",
       "upstreamSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",

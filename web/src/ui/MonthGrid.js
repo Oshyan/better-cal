@@ -124,8 +124,8 @@ function indexOccurrences(occurrences, columns) {
 }
 
 // What one row draws: its pre-segmented entries plus the segment of any very
-// long span that reaches it. Cached per index and row so the array keeps its
-// identity between renders (the row component is memoized on it); the cache
+// long span that reaches it. Cached per index and row so it is built once and the array keeps its
+// identity between renders; the cache
 // dies with the index, which is rebuilt whenever the occurrences change.
 function rowEntries(idx, kind, wi, columns) {
   const byRow = kind === 'bars' ? idx.barsByRow : idx.bandsByRow;

@@ -57,8 +57,8 @@ Search `docs/` before scoping new analysis. An audit was once scoped while a bet
 # filters, labels/trips, json_encode, plus a scaling table.
 php server/bin/profile-events.php --months=5 --runs=3 [--user=1]
 
-# Per-master recurrence cost, split into building the sabre object,
-# fast-forwarding to the window, and walking inside it.
+# Per-master recurrence cost, split into building the expander,
+# reaching the window, and walking inside it.
 php server/bin/profile-recurrence.php --months=5 --top=15 [--user=1]
 ```
 

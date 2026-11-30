@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 // Second half of the GH #10 profile: attributes recurrence-expansion cost to
-// individual masters, and splits per-master time into "build the sabre object"
-// versus "fast-forward from DTSTART to the window". The split decides the fix:
-// object churn wants caching, fast-forward wants a cheaper way to reach the
-// window.
+// individual masters, and splits per-master time into "build the expander"
+// (Recurrence::iterator, the one the window uses), "reach the window"
+// (jumpTo) and "walk inside it". The split says where a slow series spends
+// its time: reading the rule, getting to the window, or the days in it.
 //
 //   php bin/profile-recurrence.php [--months=5] [--top=15]
 
@@ -40,35 +40,18 @@ $totalFF = 0.0;
 $totalWalk = 0.0;
 
 foreach ($masters as $m) {
-    $allDay = (int) ($m['all_day'] ?? 0) === 1;
-    $tz = Time::zone($m['tzid'] ?? null);
-    $s = Time::fromDb((string) $m['start_utc'])->setTimezone($tz);
-    $e = Time::fromDb((string) $m['end_utc'])->setTimezone($tz);
-    $uid = (string) ($m['uid'] ?? 'x');
-
     $t = microtime(true);
-    $vcal = new \Sabre\VObject\Component\VCalendar();
-    $ve = $vcal->add('VEVENT', ['UID' => $uid]);
-    if ($allDay) {
-        $ve->add('DTSTART', $s->format('Ymd'), ['VALUE' => 'DATE']);
-        $ve->add('DTEND', $e->format('Ymd'), ['VALUE' => 'DATE']);
-    } else {
-        $ve->add('DTSTART', $s);
-        $ve->add('DTEND', $e);
-    }
-    $ve->add('RRULE', (string) $m['rrule']);
-    $it = new \Sabre\VObject\Recur\EventIterator($vcal, $uid, Time::utc());
+    $it = Recurrence::iterator($m);
     $buildMs = $ms($t);
 
     $t = microtime(true);
-    $it->fastForward(\DateTime::createFromImmutable($start));
+    $it->jumpTo($start->getTimestamp());
     $ffMs = $ms($t);
 
     $t = microtime(true);
     $n = 0;
     while ($it->valid() && $n < 2000) {
-        $occStart = \DateTimeImmutable::createFromInterface($it->getDtStart())->setTimezone(Time::utc());
-        if ($occStart >= $end) {
+        if ($it->current()->getTimestamp() >= $end->getTimestamp()) {
             break;
         }
         $n++;
@@ -94,8 +77,8 @@ foreach ($masters as $m) {
     ];
 }
 
-printf("build sabre objects ....... %6.0fms  (%.0f%%)\n", $totalBuild, 100 * $totalBuild / max(0.001, $totalBuild + $totalFF + $totalWalk));
-printf("fastForward to window ..... %6.0fms  (%.0f%%)\n", $totalFF, 100 * $totalFF / max(0.001, $totalBuild + $totalFF + $totalWalk));
+printf("build the expanders ....... %6.0fms  (%.0f%%)\n", $totalBuild, 100 * $totalBuild / max(0.001, $totalBuild + $totalFF + $totalWalk));
+printf("reach the window .......... %6.0fms  (%.0f%%)\n", $totalFF, 100 * $totalFF / max(0.001, $totalBuild + $totalFF + $totalWalk));
 printf("walk inside window ........ %6.0fms  (%.0f%%)\n\n", $totalWalk, 100 * $totalWalk / max(0.001, $totalBuild + $totalFF + $totalWalk));
 
 usort($rows, static fn ($a, $b) => $b['total'] <=> $a['total']);
@@ -105,7 +88,7 @@ foreach (array_slice($rows, 0, $top) as $r) {
         $r['id'], $r['title'], $r['ageDays'], $r['build'], $r['ff'], $r['walk'], $r['occ'], $r['rrule']);
 }
 
-// Does fast-forward cost track how old the series is?
+// Does reaching the window cost more the older the series is?
 $old = array_filter($rows, static fn ($r) => $r['ageDays'] > 365);
 $new = array_filter($rows, static fn ($r) => $r['ageDays'] <= 365);
 $avg = static fn (array $set, string $k): float => $set === [] ? 0.0 : array_sum(array_column($set, $k)) / count($set);

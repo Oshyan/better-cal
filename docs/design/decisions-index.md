@@ -19,7 +19,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Repeating Events and the Standard | A rule part invalid for its frequency | deviation | 2026-11-04 |
 | Repeating Events and the Standard | A walk that can't complete | choice | 2026-11-04 |
 | Repeating Events and the Standard | The expander is our own | choice, built for 1.5.0 | 2026-11-05 |
-| Repeating Events and the Standard | The API refuses a date or a time that does not exist | owner's choice, built | 2026-11-17 |
+| Repeating Events and the Standard | The API refuses a date or a time that does not exist | owner's choice, built | 2026-11-29 |
 | Edits to a Series | A drag is measured against the occurrence as it shows | choice | 2026-11-05 |
 | Edits to a Series | A sent rule equal to the stored one is no rule | choice | 2026-11-02 |
 | Edits to a Series | Written, not inferred | choice | 2026-11-02 |
@@ -199,7 +199,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | The last write wins while one of our changes is being sent; between changes, Google is read first and a write is conditional on what was read | the owner's choice, 2026-11-13 ("Last write wins! We document that explicitly"; on guarding the seconds while our own change is sent: "don't make our app bend ... | 2026-11-13 |
 | Sync and Storage | One day of a repeating event on Google may take the other form | the owner's choice, 2026-11-13 ("Remove refusal, fix this, of course") | 2026-11-13 |
 | Sync and Storage | An undo under a repeating event deleted at Google says the event was deleted | choice, 2026-11-13, by the owner's north star (say what happened and what the person can do) | 2026-11-13 |
-| Sync and Storage | A change to one event or one day on Google goes through over a change made there to another field, and asks over the same field | planned, 2026-11-13, by the owner's rule ("less cautious and more helpful"; compare by field) | 2026-11-14 |
+| Sync and Storage | A change to one event or one day on Google goes through over a change made there to another field, and asks over the same field | built for one event in 1.5.7 as "A change to one Google event reads Google first and asks only over the same field", for one day as "A change to one day of a ... | 2026-11-29 |
 | Sync and Storage | A switch between timed and all-day that Google would hide days with is refused, naming the days | choice, built after 1.5.5 (replay round 4, cause 1; probe 2026-11-13, 3.48 to 3.51 and 3.63 to 3.65) | 2026-11-13 |
 | Sync and Storage | A half-done switch that Finish would refuse for hidden days says so in Review first | choice |   |
 | Sync and Storage | Inside a change to all events a day is written with no condition, and only to a day of the series | choice, built after 1.5.5, by the owner's rule ("The last write wins while one of our changes is being sent", above); its two sentences for a day not sent and ... | 2026-11-14 |
@@ -232,7 +232,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | The first events request goes out beside the start-up requests (#286, item 4) | choice (1.5.10) | 2026-11-28 |
 | Sync and Storage | A CalDAV calendar-query builds its answer a read per 250 objects and holds it for the request | choice, built |   |
 | Sync and Storage | The window names an edited day's series from the series rows it loaded | choice, built |   |
-| Sync and Storage | The health answer says whether the web server's PHP has OPcache on | choice, built |   |
+| Sync and Storage | The health answer says whether the web server's PHP has OPcache on | choice, built | 2026-11-29 |
 | Sync and Storage | Finished jobs are kept a day when done and a week when failed | choice, built |   |
 | Sync and Storage | A routine job is queued only when it can do something here | choice, built |   |
 | Sync and Storage | The jobs table is read by type and creation, and by status and last change | choice, built; migration 084, indexes only |   |
@@ -251,6 +251,9 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | Which series an id belongs to is read by the one inverse of the instance id | defect fixed; it adds to "An instance at Google is its series id, its form and its key, named by one function pair" above |   |
 | Sync and Storage | One answer to "can this entry be undone", for every place that offers an undo | choice, built | 2026-11-28 |
 | Sync and Storage | A day an undo does not bring back is named with what referred to it | defect fixed | 2027-01-06 |
+| Sync and Storage | An install from before 1.0 is refused where every update path migrates | choice, built |   |
+| Sync and Storage | The deploy's quiesced rollout for migration 045 goes | removal, built |   |
+| Sync and Storage | Every read that serializes many edited days reads their series together | choice, built |   |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |
@@ -305,3 +308,4 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Tests and Gates | The register has a generated index, and a cited title must be an entry | choice, 2026-11-28 for 1.5.10 (#295, item 12) | 2026-11-28 |
 | Tests and Gates | A Google probe finding is composed from the exchanges as recorded | choice, 2026-11-28 for 1.5.10 (#282) | 2026-11-28 |
 | Tests and Gates | Every changed event has its CalDAV journal row, checked over all data after every block | choice, 2026-11-28 for 1.5.10 (#296, item 1) | 2026-11-28 |
+| Tests and Gates | A release leaves out every tool a test loads, and the register's stale citations are corrected | choice, built |   |

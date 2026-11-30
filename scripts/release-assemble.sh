@@ -24,16 +24,19 @@ zip=$4
 mkdir -p "$out"
 # Everything but CI, the test suites and the tools that check the code
 # (the harnesses, the stand-in for Google, the comparison of versions, the
-# gate script, the MCP server's test) or serve only a maintainer (the
-# profilers, run on a server deployed from a checkout; the airport table's
-# generator), none of which is for running Better-Cal. (Excluded here
-# rather than marked export-ignore, since the deploy script runs the suites
-# from its own git archive.)
+# gate script, the MCP server's test, the decisions register's index
+# writer) or serve only a maintainer (the profilers, run on a server
+# deployed from a checkout; the airport table's generator), none of which
+# is for running Better-Cal. (Excluded here rather than marked
+# export-ignore, since the deploy script runs the suites from its own git
+# archive.) Every tools/ file a test loads must be here
+# (server/tests/db/release-leaves-out-test-tools.test.php).
 git archive --format=tar --prefix=better-cal/ "$tag" -- . \
   ':(exclude).github' ':(exclude)server/tests' ':(exclude)web/tests' \
   ':(exclude)scripts/tests' ':(exclude)tools/tz-harness' \
   ':(exclude)tools/edit-harness' ':(exclude)tools/google-probe' \
   ':(exclude)tools/compare' ':(exclude)tools/gates.sh' \
+  ':(exclude)tools/decisions-index.php' \
   ':(exclude)tools/mcp/test.mjs' ':(exclude)server/bin/profile-recurrence.php' \
   ':(exclude)server/bin/profile-events.php' ':(exclude)tools/gen-iata.py' | tar -x -C "$out"
 # The files this release ships, with their SHA-256 (since 1.0, in shasum's

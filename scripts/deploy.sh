@@ -79,14 +79,12 @@ ssh_open
 stage "dependency audit"
 audit_composer_snapshot "${DEPLOY_SNAPSHOT}" "${APP_USER}"
 
-# Migrations that change an old/new-code authority boundary need one quiesced
-# first rollout. 042 closes an in-flight Google-move ambiguity; 045 replaces
-# plaintext feed credentials with incompatible sealed/verifier forms. An
-# already-loaded old request cannot safely overlap either conversion.
+# A migration that changes an old/new-code authority boundary needs one
+# quiesced first rollout. 042 closes an in-flight Google-move ambiguity; an
+# already-loaded old request cannot safely overlap it.
 printf -v app_dir_q '%q' "${APP_DIR}"
 printf -v app_user_q '%q' "${APP_USER}"
 move_integrity_applied=1
-feed_credentials_applied=1
 move_integrity_rollout=0
 move_integrity_pause_marker="${APP_DIR}/.deploy-move-integrity-paused"
 printf -v move_integrity_pause_marker_q '%q' "${move_integrity_pause_marker}"
@@ -95,21 +93,12 @@ bootstrap_present="$(rssh "if sudo -n test -f ${app_dir_q}/server/src/bootstrap.
 if [ "${bootstrap_present}" = "1" ]; then
   move_integrity_applied="$(rssh "sudo -n -u ${app_user_q} env APP_DIR=${app_dir_q} MIGRATION_FILE=042_google_move_integrity.php php" \
     < "${DEPLOY_SNAPSHOT}/scripts/migration-applied.php")"
-  feed_credentials_applied="$(rssh "sudo -n -u ${app_user_q} env APP_DIR=${app_dir_q} MIGRATION_FILE=045_feed_credentials.php php" \
-    < "${DEPLOY_SNAPSHOT}/scripts/migration-applied.php")"
 fi
 if [ "${move_integrity_was_paused}" = "1" ]; then
   move_integrity_rollout=1
 elif [ "${move_integrity_applied}" != "1" ]; then
   if [ "${MOVE_INTEGRITY_QUIESCED:-0}" != "1" ]; then
     echo "Migration 042 requires a one-time quiesced rollout. Rerun with MOVE_INTEGRITY_QUIESCED=1 to let deploy pause request/worker traffic after the backup." >&2
-    exit 1
-  fi
-  move_integrity_rollout=1
-fi
-if [ "${feed_credentials_applied}" != "1" ]; then
-  if [ "${FEED_CREDENTIALS_QUIESCED:-0}" != "1" ]; then
-    echo "Migration 045 requires a one-time quiesced rollout. Rerun with FEED_CREDENTIALS_QUIESCED=1 to let deploy pause request/worker traffic after the backup." >&2
     exit 1
   fi
   move_integrity_rollout=1

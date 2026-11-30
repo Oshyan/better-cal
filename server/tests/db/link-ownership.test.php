@@ -8,8 +8,8 @@ declare(strict_types=1);
 // re-lists or re-parents a day's row, or writes a series' links, is run here
 // (local, Google, feed, CalDAV, import, plan, split, Finish, Put back, undo,
 // redo), and after each one the rule is asserted over all of the account's
-// data by raw SQL that calls nothing in server/src (decisions.md, "Checks
-// share nothing with the product"). The last block makes a new writer of
+// data by raw SQL that calls nothing in server/src: the check shares nothing
+// with the product it checks. The last block makes a new writer of
 // links or of day rows visible: it fails until the writer is named in this
 // file's inventory. Invented data.
 

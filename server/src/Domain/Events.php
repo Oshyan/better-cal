@@ -1453,6 +1453,28 @@ final class Events
         }
     }
 
+    /**
+     * The series of the edited days among $rows that nothing holds yet, read
+     * in one statement per 500 and held by holdSeries, so serializing those
+     * days looks none up one by one. Every read that serializes many rows
+     * asks this first (serializeRows; the window for days moved in from a
+     * series it did not load). A series row that is gone is not returned and
+     * is read alone, as parentSeriesRow reads it.
+     */
+    private function holdParentsOf(array $rows): void
+    {
+        $ids = [];
+        foreach ($rows as $row) {
+            $parentId = (int) ($row['recurrence_parent_id'] ?? 0);
+            if ($parentId > 0 && !array_key_exists($parentId, $this->parentSeries)) {
+                $ids[$parentId] = $parentId;
+            }
+        }
+        foreach (array_chunk(array_values($ids), 500) as $chunk) {
+            $this->holdSeries($this->db->all('SELECT id, title, all_day FROM events WHERE id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')', $chunk));
+        }
+    }
+
     private function parentSeriesRow(int $parentId): array
     {
         if (!array_key_exists($parentId, $this->parentSeries)) {
@@ -1617,6 +1639,8 @@ final class Events
             foreach ($overrides as $ov) {
                 $ovByParent[(int) $ov['recurrence_parent_id']][] = $ov;
             }
+            // Days moved in from a series the window did not load.
+            $this->holdParentsOf($overrides);
             $viewer = $this->viewerFor([...$masters, ...$overrides], $userId);
 
             $expanded = [];
@@ -3297,6 +3321,7 @@ final class Events
         $links['containers'] = $this->trips->containersFor($ids);
         $links['dupes'] = $this->duplicates()->linkedFor(array_values(array_unique(array_map(self::seriesId(...), $rows))));
         $links['feedback'] = $this->feedbackFor(self::feedIds($rows));
+        $this->holdParentsOf($rows);
         return array_map(
             function (array $row) use ($links): array {
                 [$start, $end] = Floating::span($row, ...self::shownSpan($row), viewer: $this->viewerFor([$row], (int) $row['user_id']));

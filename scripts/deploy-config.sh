@@ -91,7 +91,7 @@ deploy_require() {
 
 # The one-off options a deploy reads from its own environment (never from
 # deploy.env): their one list.
-DEPLOY_FLAGS='SKIP_TESTS SKIP_BACKUP FORCE_BRANCH CLONE_DB MOVE_INTEGRITY_QUIESCED FEED_CREDENTIALS_QUIESCED'
+DEPLOY_FLAGS='SKIP_TESTS SKIP_BACKUP FORCE_BRANCH CLONE_DB MOVE_INTEGRITY_QUIESCED'
 
 deploy_check_flags() {
   local key

@@ -18,17 +18,7 @@ require_once dirname(__DIR__, 3) . '/tools/decisions-index.php';
 // Citations known to be stale, each in a file outside the change that made
 // this check, with why it stands. A listed one that resolves fails too, so
 // the list only shrinks: cite the current title and take its line out.
-const DECISIONS_STALE_CITES = [
-    'server/migrations/083_duplicates_starts.php' => [
-        'A link holds while its copies meet in time' => 'the entry is titled "A link between two copies holds while they meet in time"; the migration was written beside it in 1.5.10',
-    ],
-    'server/tests/db/link-ownership.test.php' => [
-        'Checks share nothing with the product' => 'no register entry has this title; the rule is a working rule in AGENTS.md and the 1.5.10 worker rules',
-    ],
-    'tools/edit-harness/README.md' => [
-        'Undo of a whole-series change on a Google calendar waits for 1.5.6' => 'renamed 2026-11-28 to "... is held back until the rebuild"; the README is not in the rename\'s files',
-    ],
-];
+const DECISIONS_STALE_CITES = [];
 
 return static function (Db $db): void {
     $root = dirname(__DIR__, 3);

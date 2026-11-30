@@ -14,7 +14,8 @@ use BetterCal\Infra\Db;
  *
  * Additions only: a pair stored before this keeps nulls, so a pair linked
  * before the update whose copies are apart is asked about once
- * (decisions.md, "A link holds while its copies meet in time"). Skipped
+ * (decisions.md, "A link between two copies holds while they meet in
+ * time"). Skipped
  * when already there.
  */
 return static function (Db $db): string {

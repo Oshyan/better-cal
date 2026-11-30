@@ -146,9 +146,7 @@ case "${deploy_source}" in
 esac
 if [[ "${deploy_source}" == *'migration-applied.php'* \
   && "${deploy_source}" == *'042_google_move_integrity.php'* \
-  && "${deploy_source}" == *'045_feed_credentials.php'* \
   && "${deploy_source}" == *'MOVE_INTEGRITY_QUIESCED'* \
-  && "${deploy_source}" == *'FEED_CREDENTIALS_QUIESCED'* \
   && "${deploy_source}" == *'.deploy-move-integrity-paused'* \
   && "${deploy_source}" == *'systemctl stop'* \
   && "${deploy_source}" == *'systemctl start'* \
@@ -162,7 +160,7 @@ if [[ "${deploy_source}" == *'migration-applied.php'* \
   && "${deploy_source}" == *'pgrep -u'* ]]; then
   ok
 else
-  not_ok 'production deploy does not require quiesced first rollouts for migrations 042 and 045'
+  not_ok 'production deploy does not require a quiesced first rollout for migration 042'
 fi
 case "${migration_check_source}" in
   *'MIGRATION_FILE'*'schema_migrations'*) ok ;;

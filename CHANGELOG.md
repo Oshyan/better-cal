@@ -4,7 +4,7 @@ Better-Cal uses [semantic versioning](https://semver.org). Minor versions bring 
 
 Security fixes are tracked privately as GitHub security advisories until they ship, then published; [SECURITY.md](SECURITY.md#past-advisories) lists past advisories with the affected and patched versions.
 
-## Unreleased
+## 1.5.10 (2026-11-30)
 
 Structure and speed: less code, fewer statements per request, and a list of rough edges smoothed. Beyond what is listed here, nothing you see changes.
 

@@ -147,7 +147,7 @@ final class ScenarioRun
     private int $calBase = 0;
     private bool $plans;
 
-    /** $plans: the checkout has series plans (1.5.1; GET /config seriesPlans), the old versions don't. */
+    /** $plans: the checkout has series plans (1.5.1 on), the old versions don't. */
     public function __construct(private Db $db, private array $cfg, private string $label, bool $plans)
     {
         $this->plans = $plans;

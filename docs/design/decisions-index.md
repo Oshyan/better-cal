@@ -244,6 +244,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | Fetched record fields out of date are kept and marked stale, for one event as for all | choice (1.5.10) |   |
 | Sync and Storage | A window answered from the worker's cache only fills, and the session re-read after it is not a first load | owner's decision to fix both effects (1.5.10) |   |
 | Sync and Storage | The client's fallbacks for servers and tabs older than 1.0 are gone | choice under the rule that the oldest version an install may update from is 1.0 (1.5.10) |   |
+| Sync and Storage | `GET /config` no longer carries `seriesPlans` | choice, the owner's |   |
 | Sync and Storage | Five writes are outside the pending gate, on purpose | choice, no code change | 2026-11-28 |
 | Sync and Storage | An answer set at Google has the line every write to Google has | defect fixed |   |
 | Sync and Storage | A read by id reads a 410 as gone, as a 404 | defect fixed | 2026-11-28 |

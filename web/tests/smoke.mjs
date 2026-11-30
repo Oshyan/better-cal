@@ -6490,7 +6490,7 @@ console.log('--- the series panel, docked, open while the window crosses the pho
       return reply(p === '/changes/cursor' ? { cursor: 'p1' } : p === '/events' ? { events: [] } : {});
     };
     const savedConfig = st.config;
-    put({ config: { ...st.config, seriesPlans: true }, calendars: [{ id: 3, name: 'Sample', editable: true }], loadedRanges: [], visibleDays: null });
+    put({ config: { ...st.config }, calendars: [{ id: 3, name: 'Sample', editable: true }], loadedRanges: [], visibleDays: null });
     const fire = (node, type) => { for (const fn of [...((node && node.listeners[type]) || [])]) fn.call(node, { type, target: node, currentTarget: node }); };
     const mount = async (host) => { const box = new FakeNode(1, 'div'); fakeDoc.body.appendChild(box); render(html`<${SeriesDialog} host=${host} />`, box); await settle(); return box; };
     const unmount = async (box) => { cancelChange(); render(null, box); box.remove(); await settle(); };
@@ -6618,7 +6618,7 @@ console.log('--- the series change flow: a drag, its plan, the commit (1.5.0) --
     tzid: 'America/Los_Angeles', start: '2027-03-09T19:00:00-08:00', end: '2027-03-09T20:30:00-08:00', allDay: false,
   };
   const reset = () => {
-    put({ config: { ...st.config, seriesPlans: true }, seriesChange: null, calendars: [{ id: 3, name: 'Sample', provider: null, editable: true }], loadedRanges: [], visibleDays: null, popover: null, editor: null });
+    put({ config: { ...st.config }, seriesChange: null, calendars: [{ id: 3, name: 'Sample', provider: null, editable: true }], loadedRanges: [], visibleDays: null, popover: null, editor: null });
     st.occ.clear();
     // A fresh occurrence each time: a landed save holds its own until an answer carries it.
     occ.instanceId = '41@' + ++n;
@@ -6973,7 +6973,7 @@ console.log('--- the editor\'s save: only what changed (#199), all events throug
     if (p === '/events') return json({ events: [] });
     return json({});
   };
-  put({ config: { ...st.config, seriesPlans: true }, seriesChange: null, calendars: [{ id: 3, name: 'Sample', editable: true }], loadedRanges: [], visibleDays: null });
+  put({ config: { ...st.config }, seriesChange: null, calendars: [{ id: 3, name: 'Sample', editable: true }], loadedRanges: [], visibleDays: null });
   const occ = { instanceId: '52@1', eventId: 52, calendarId: 3, title: 'Sample choir', recurring: true, start: '2027-03-09T19:00:00-08:00', end: '2027-03-09T20:30:00-08:00' };
   let closed = 0;
   // Direct: a rename no edited day owns. Previewed, then committed at once, no dialog.
@@ -7092,7 +7092,7 @@ console.log('--- Use series value: aimed at the series with the day\'s key, its 
     if (p === '/events') return json({ events: [] });
     return json({});
   };
-  put({ config: { ...st.config, seriesPlans: true }, seriesChange: null, calendars: [{ id: 3, name: 'Sample', editable: true }], loadedRanges: [], visibleDays: null });
+  put({ config: { ...st.config }, seriesChange: null, calendars: [{ id: 3, name: 'Sample', editable: true }], loadedRanges: [], visibleDays: null });
   // An edited day with its own date and time: the series has it on Tue 16 Mar
   // at 19:00 (its key), it shows on Thu 18 Mar at 18:00.
   const day = {
@@ -7127,7 +7127,7 @@ console.log('--- Use series value: aimed at the series with the day\'s key, its 
   await useSeriesValue(older, ['title']);
   eq('use series value: without the series\' id and key, the day\'s own id and start', sent, [['/events/71', { scope: 'this', instanceStart: day.start, useSeries: ['title'], over: { title: 'Rehearsal' } }]]);
 
-  put({ config: { ...st.config, seriesPlans: false } });
+  put({ config: { ...st.config } });
   st.occ.clear();
   globalThis.fetch = realFetch;
 }
@@ -7192,7 +7192,7 @@ console.log('--- the scopes an occurrence has, one rule for every chooser (1.5.1
   };
   const savedCalendars = st.calendars;
   put({
-    config: { ...st.config, seriesPlans: true }, seriesChange: null, loadedRanges: [], visibleDays: null,
+    config: { ...st.config }, seriesChange: null, loadedRanges: [], visibleDays: null,
     calendars: [
       { id: 31, name: 'Sample home', kind: 'local', provider: 'ics', editable: true, role: 'mine' },
       { id: 32, name: 'Sample shared', kind: 'subscribed', provider: 'google', editable: true, role: 'mine' },
@@ -7252,7 +7252,7 @@ console.log('--- the scopes an occurrence has, one rule for every chooser (1.5.1
   changeSeriesScope();
   eq('delete following, no rescope given: Change scope opens the panel again', st.popover && st.popover.instanceId, local.instanceId);
   cancelSeriesChange();
-  put({ popover: null, editor: null, calendars: savedCalendars, config: { ...st.config, seriesPlans: false } });
+  put({ popover: null, editor: null, calendars: savedCalendars, config: { ...st.config } });
   globalThis.fetch = realFetch;
 }
 
@@ -7284,7 +7284,7 @@ console.log('--- a change for more than one occurrence goes through its plan, wh
   };
   const savedCalendars = st.calendars, savedPeople = st.people;
   put({
-    config: { ...st.config, seriesPlans: true }, seriesChange: null, loadedRanges: [], visibleDays: null,
+    config: { ...st.config }, seriesChange: null, loadedRanges: [], visibleDays: null,
     calendars: [
       { id: 41, name: 'Sample home', kind: 'local', provider: 'ics', editable: true, role: 'mine' },
       { id: 42, name: 'Sample work', kind: 'local', provider: 'ics', editable: true, role: 'mine' },
@@ -7360,7 +7360,7 @@ console.log('--- a change for more than one occurrence goes through its plan, wh
   const texts = (v) => (v == null || v === false ? [] : typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(texts) : v.props ? texts(v.props.children) : []);
   eq('the New time row on Google: This and following too', texts(ScopeChoice({ occ: google, verb: 'New time for', onPick: () => {}, onCancel: () => {} })).includes('This and following'), true);
   eq('a calendar or person drop on Google: following in the chip too', scopeDropChoice({ x: 0, y: 0 }, google, () => {}).options.map((o) => o.value), ['this', 'following', 'all', null]);
-  put({ calendars: savedCalendars, people: savedPeople, config: { ...st.config, seriesPlans: false } });
+  put({ calendars: savedCalendars, people: savedPeople, config: { ...st.config } });
   globalThis.fetch = realFetch;
 }
 

@@ -926,7 +926,7 @@ console.log('Google conflict, the editor\'s time: ' + eRows + ' edit and event r
       answerFor = (w, n) => (w.body.preview ? json(200, { plan: null })
         : mode !== 'sent' && n === 1 ? dayAsked(o, [c.ask(o)])
         : json(200, { kept: [{ field: 'title', now: 'Sample standup' }] }));
-      set({ occ: new Map([[o.instanceId, o]]), editor: null, popover: null, toasts: [], config: c.plans ? { seriesPlans: true } : {} });
+      set({ occ: new Map([[o.instanceId, o]]), editor: null, popover: null, toasts: [], config: {} });
       await c.run(o);
       await settle();
       const mine = writes.filter((w) => !w.body.preview);

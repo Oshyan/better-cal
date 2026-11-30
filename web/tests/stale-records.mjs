@@ -75,7 +75,7 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 
 const cal = { id: 1, name: 'Sample home', color: '#3a7bd5', visible: true, editable: true, kind: 'local', folderIds: [] };
-set({ calendars: [cal, { ...cal, id: 2, name: 'Sample work' }], folders: [], tags: [], people: [], route: 'calendar', config: { ...state.config, seriesPlans: true } });
+set({ calendars: [cal, { ...cal, id: 2, name: 'Sample work' }], folders: [], tags: [], people: [], route: 'calendar', config: { ...state.config } });
 const panelHost = dom.doc.createElement('div');
 dom.doc.body.appendChild(panelHost);
 render(html`<${EventPopover} />`, panelHost);

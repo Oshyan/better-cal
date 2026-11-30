@@ -313,4 +313,5 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Tests and Gates | The register has a generated index, and a cited title must be an entry | choice, 2026-11-28 for 1.5.10 (#295, item 12) | 2026-11-28 |
 | Tests and Gates | A Google probe finding is composed from the exchanges as recorded | choice, 2026-11-28 for 1.5.10 (#282) | 2026-11-28 |
 | Tests and Gates | Every changed event has its CalDAV journal row, checked over all data after every block | choice, 2026-11-28 for 1.5.10 (#296, item 1) | 2026-11-28 |
+| Tests and Gates | The mutation runner does not count the journal check's "take it off the known list" failure | rule, found by the first full gate of 1.5.10 |   |
 | Tests and Gates | A release leaves out every tool a test loads, and the register's stale citations are corrected | choice, built |   |

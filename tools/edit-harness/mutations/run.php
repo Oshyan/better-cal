@@ -25,6 +25,9 @@ if (PHP_SAPI !== 'cli') {
 $root = dirname(__DIR__, 3);
 // Each run drops its own database after writing its result; the drops they could not make are counted (ScratchDatabase).
 require_once $root . '/server/tests/db/scratch.php';
+// How the database suite names its "this block is on the known list and misses
+// nothing now" failure (server/tests/db/lib.php, davJournalCheck).
+const DAV_JOURNAL_LISTED = 'every event changed in the block has its CalDAV journal row (listed: ';
 $opts = getopt('', ['only:', 'search:', 'seed:', 'cases:', 'jobs:', 'list:']);
 $mutations = require (isset($opts['list']) ? (string) $opts['list'] : __DIR__ . '/list.php');
 $tmp = sys_get_temp_dir() . '/bc-mutations-' . bin2hex(random_bytes(4));
@@ -309,6 +312,12 @@ try {
                     $broken[] = "$test.test.php: {$r['broke']}";
                 }
             }
+            // The CalDAV journal check fails a block on its known list that
+            // misses no row ("take it off the list"): a rule about keeping
+            // that list current on the tree as it is. A mutation that stops
+            // a listed writer from writing trips it by writing nothing, so
+            // it says nothing about the mutation and is not counted.
+            $failing = array_values(array_filter($failing, static fn (string $name): bool => !str_contains($name, DAV_JOURNAL_LISTED)));
             $added = array_values(array_diff(array_unique($failing), $baseFailing));
             $missing = array_values(array_diff($m['checks'], $added));
             $others = array_values(array_diff($added, $m['checks']));

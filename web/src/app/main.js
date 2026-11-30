@@ -7,7 +7,7 @@ import { fetchMe, loadFirstWindow } from './api.js';
 import { loadSession, startSession } from './session.js';
 import { newVersionActive, checkReloadTook, UPDATED_PARAM } from './drafts.js';
 import { setUpdateChecker } from './appversion.js';
-import { restoreResume, recordStart, hasFreshResume } from './resume.js';
+import { restoreResume, recordStart, resumeStart } from './resume.js';
 import { takeHandoff, runHandoff } from './handoff.js';
 import { QA_WINDOW_KEY } from './QuickAddWindow.js';
 import { markBooted, reportStalledStart } from './bootlog.js';
@@ -36,13 +36,17 @@ try {
   }
 } catch { /* leave the address as it is */ }
 
-// Whether this start opens the calendar on today: no deep link or share, no
-// quick add window, no notification's event in the address, and no fresh
-// place to come back to (resume.js).
-function opensOnToday(handoff, qaWindow) {
-  if (handoff || qaWindow) return false;
-  try { if (new URLSearchParams(location.search).has('event')) return false; } catch { return false; }
-  return !hasFreshResume();
+// The day this start opens the calendar on, or null when it opens no
+// calendar it can know yet: a deep link or a share (handoff.js), quick add's
+// own window, a notification's event in the address (its own window loads
+// first, push.js), or a page coming back with no calendar. Coming back to
+// the calendar after a reload, it is the day restoreResume puts it on
+// (resume.js); otherwise today.
+function startDay(handoff, qaWindow) {
+  if (handoff || qaWindow) return null;
+  try { if (new URLSearchParams(location.search).has('event')) return null; } catch { return null; }
+  const back = resumeStart();
+  return back ? back.day : state.anchor;
 }
 
 async function boot() {
@@ -67,11 +71,12 @@ async function boot() {
     await fetchMe();
     // The events around the day the app opens on, now, beside the rest
     // (api.js loadFirstWindow): they need only the session /me just
-    // confirmed and the day, which is today unless the start goes elsewhere.
-    // A start that goes elsewhere (back where you were after a reload, a
-    // notification's event, a link or a share, quick add's own window)
-    // leaves the first request to the view, which knows where it is.
-    if (opensOnToday(handoff, qaWindow)) loadFirstWindow(state.anchor);
+    // confirmed and the day, today or the day a reload comes back to. A
+    // start whose day is not known yet (a notification's event, a link or
+    // a share, quick add's own window) leaves the first request to what
+    // it opens.
+    const day = startDay(handoff, qaWindow);
+    if (day) loadFirstWindow(day);
     // Everything else a session needs, shared with signing in (session.js).
     await loadSession();
     authed = true;

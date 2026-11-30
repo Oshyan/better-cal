@@ -68,6 +68,7 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Trips and Links | A tag is offered while an event carries it, read from the links each time (#134) | choice, built for 1.5.8 | 2026-11-15 |
 | Trips and Links | A tag's name that a person types in the app is one the `#` marker can write; the API takes any name (#310) | the owner's choice, built for 1.5.8 | 2026-11-15 |
 | Trips and Links | A question about a trip and its events is asked only when the trip holds events | choice (#337) |   |
+| Trips and Links | Delete or Backspace on an open trip asks what its menu's Delete asks | defect fixed |   |
 | Quick Add | A date already past this year means next year | choice |   |
 | Quick Add | "At 7" | choice |   |
 | Quick Add | A day range with a time range | choice, with its correction built for 1.5.1 | 2026-11-05 |
@@ -254,6 +255,9 @@ Generated from [the register](decisions.md) by `php tools/decisions-index.php`; 
 | Sync and Storage | An install from before 1.0 is refused where every update path migrates | choice, built |   |
 | Sync and Storage | The deploy's quiesced rollout for migration 045 goes | removal, built |   |
 | Sync and Storage | Every read that serializes many edited days reads their series together | choice, built |   |
+| Sync and Storage | A start that comes back where you were asks for its first window as early as one on today | choice, built |   |
+| Sync and Storage | Settings, System shows whether the web server's PHP has OPcache on | choice, built |   |
+| Sync and Storage | Which reads may be a cached answer, and what each does with one | inventory, no code change | 2026-11-29 |
 | Request Credentials | What a request may write, and when its credential is checked | choice | 2026-11-06 |
 | Request Credentials | An undo and its CalDAV journal are one transaction | choice | 2026-11-05 |
 | Request Credentials | Every CalDAV journal row is written with its change, and a journal that fails fails the save | choice | 2026-11-06 |

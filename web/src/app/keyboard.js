@@ -84,8 +84,10 @@ export const handlers = {
   deleteEvent: () => {
     const occ = focusedOcc();
     if (!occ || isFeedOcc(occ)) return false;
-    if (occ.recurring) {
-      // Which occurrences is a decision (DeleteScope), asked on the open surface.
+    if (occ.recurring || occ.isContainer) {
+      // A delete that may ask is the open surface's to ask, as its own
+      // Delete does: which occurrences (DeleteScope), or for a trip what of
+      // its events goes with it (TripSheetBody, deleteAsked).
       set({ deletePrompt: occ.instanceId });
       return true;
     }

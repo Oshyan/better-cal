@@ -79,7 +79,7 @@ const LINK = '/?event=' + encodeURIComponent('42:20270406T170000Z') + '&at=' + e
       QA_WINDOW_KEY: 'qa',
       fetchMe: async () => log.push(['me']),
       // The first window (first-window.mjs checks when it is asked for).
-      opensOnToday: () => false,
+      startDay: () => null,
       loadFirstWindow: () => {},
       state: {},
       loadSession: async () => log.push(['session']),

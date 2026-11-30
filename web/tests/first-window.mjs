@@ -84,8 +84,8 @@ try {
 
 // Boot, from main.js, with what it calls stubbed and recorded: the first
 // window is asked for once /me has answered and before the rest of the
-// session has (side by side with it, not after), and only for a start that
-// opens on today. A signed-out page fails /me (401) and never asks.
+// session has (side by side with it, not after), for the day the start
+// opens the calendar on. A signed-out page fails /me (401) and never asks.
 {
   const main = readFileSync(new URL('../src/app/main.js', import.meta.url), 'utf8');
   const fn = (name) => {
@@ -93,7 +93,7 @@ try {
     assert.ok(at >= 0, 'main.js has ' + name);
     return main.slice(at, main.indexOf('\n}\n', at) + 2);
   };
-  const source = fn('opensOnToday') + fn('boot') + '\nboot';
+  const source = fn('startDay') + fn('boot') + '\nboot';
   const boot = async ({ signedIn = true, handoff = null, search = '', resume = false } = {}) => {
     const log = [];
     let sessionDone;
@@ -104,7 +104,7 @@ try {
       sessionStorage: { getItem: () => null, setItem: () => {} },
       QA_WINDOW_KEY: 'qa',
       fetchMe: async () => { log.push('me'); if (!signedIn) throw new Error('401'); },
-      hasFreshResume: () => resume,
+      resumeStart: () => (resume ? { day: '2041-08-20' } : null),
       state: { anchor: '2041-05-14' },
       loadFirstWindow: (day) => log.push('first window ' + day),
       loadSession: () => { log.push('session asked'); return new Promise((r) => { sessionDone = () => { log.push('session here'); r(); }; }); },
@@ -120,7 +120,7 @@ try {
     'boot: /me, then the first window and the rest of the session together, the window not waiting for the session');
   eq(await boot({ signedIn: false }), ['me'], 'boot, signed out: /me fails and no window is asked for');
   ok(!(await boot({ search: '?event=42' })).some((l) => l.startsWith('first')), 'boot: a notification\'s event in the address: the view asks where it opens');
-  ok(!(await boot({ resume: true })).some((l) => l.startsWith('first')), 'boot: back where you were after a reload: the view asks where it opens');
+  ok((await boot({ resume: true })).includes('first window 2041-08-20'), 'boot: back where you were after a reload: the first window is the day it comes back to (resumed-first-window.mjs)');
   ok(!(await boot({ handoff: { path: '/new', hash: '#window' } })).some((l) => l.startsWith('first')), 'boot: quick add\'s own window loads no calendar');
 }
 

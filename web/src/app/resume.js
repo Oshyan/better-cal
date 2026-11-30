@@ -126,18 +126,38 @@ export function recentStarts() {
   try { return JSON.parse(localStorage.getItem(STARTS_KEY) || '[]'); } catch { return []; }
 }
 
-/** A fresh snapshot exists (the app is coming back, not starting cold). */
-export function hasFreshResume() {
+// The snapshot, when there is a fresh one; an old one is removed.
+function freshSnapshot() {
   try {
     const st = store();
     const snap = JSON.parse((st && st.getItem(RESUME_KEY)) || 'null');
     const fresh = !!(snap && snap.at && Date.now() - snap.at <= MAX_AGE_MS);
     if (!fresh && st) st.removeItem(RESUME_KEY);
-    return fresh;
+    return fresh ? snap : null;
   } catch {
     clearResume();
-    return false;
+    return null;
   }
+}
+
+/** A fresh snapshot exists (the app is coming back, not starting cold). */
+export function hasFreshResume() {
+  return freshSnapshot() !== null;
+}
+
+/**
+ * Where a start that comes back opens, read before restoreResume puts it
+ * there, so the first events request can go out at once (main.js
+ * startDay): null when the start does not come back (no fresh snapshot);
+ * otherwise { day }, the day restoreResume puts the calendar on, or
+ * { day: null } when it comes back to a page with no calendar (Settings,
+ * Review).
+ */
+export function resumeStart() {
+  const snap = freshSnapshot();
+  if (!snap) return null;
+  if (snap.route && snap.route !== 'calendar') return { day: null };
+  return { day: snap.day || state.anchor };
 }
 
 export function installResumeSaving() {
